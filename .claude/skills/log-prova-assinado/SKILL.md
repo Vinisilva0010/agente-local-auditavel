@@ -1,15 +1,15 @@
 ---
 name: log-prova-assinado
-description: Como desenhar registro de prova com hash encadeado e assinatura local, sem conteúdo sensível, com verificação e detecção de adulteração.
+description: How to design a proof record with a hash chain and local signature, without sensitive content, with verification and tamper detection.
 ---
 
 # log-prova-assinado
 
-Como desenhar registro de prova com hash encadeado e assinatura local, sem conteúdo sensível, com verificação e detecção de adulteração.
+How to design a proof record with a hash chain and local signature, without sensitive content, with verification and tamper detection.
 
-Regras:
-- Leia só o necessário da fase e registre estado em PROGRESS.md ou docs/decisoes.
-- Não invente cliente, receita, validação ou prova. Simulado precisa de rótulo.
-- Sem segredo, dado real ou chamada externa por padrão.
-- Entregue evidência curta: arquivo, teste, screenshot ou transação local quando aplicável.
-- Se falhar duas vezes do mesmo jeito, transforme em checklist/teste antes de gastar mais crédito.
+Rules:
+- Read only what the phase needs and record state in PROGRESS.md or docs/decisoes.
+- Do not invent customers, revenue, validation, or proof. Anything simulated needs a label.
+- No secrets, real data, or external calls by default.
+- Deliver short evidence: file, test, screenshot, or local transaction when applicable.
+- If the same failure happens twice, turn it into a checklist/test before spending more credit.

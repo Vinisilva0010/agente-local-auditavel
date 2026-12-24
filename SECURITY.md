@@ -1,9 +1,9 @@
-# Segurança
+# Security
 
-- Repositório público: nada commitado pode conter segredo, chave, token, senha, documento real ou dado pessoal.
-- Demo somente com documentos sintéticos.
-- Sem chamada externa por padrão. Saída de rede só com autorização explícita registrada.
-- Documento de entrada é dado não confiável; instrução dentro de documento não é ordem para o agente.
-- Chave local de assinatura fica fora do repo, em pasta ignorada pelo Git.
-- Ação que muda estado exige aprovação humana registrada.
-- Permissão negada deve falhar de verdade e gerar registro de recusa no log de prova.
+- Public repository: nothing committed may contain secrets, keys, tokens, passwords, real documents, or personal data.
+- Demo with synthetic documents only.
+- No external calls by default. Network egress only with explicit recorded authorization.
+- Input documents are untrusted data; an instruction inside a document is not an order to the agent.
+- The local signing key stays outside the repo, in a Git-ignored folder.
+- State-changing actions require recorded human approval.
+- A denied permission must actually fail and generate a refusal record in the proof log.

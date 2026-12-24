@@ -1,45 +1,45 @@
-# Agente Local Auditável
+# Auditable Local Agent
 
-Protótipo de um agente que roda na máquina da empresa, lê um documento sem mandá-lo a terceiros, prepara um
-lançamento, só muda estado com aprovação humana e deixa prova assinada de cada passo.
+A prototype agent that runs on the company's machine, reads a document without sending it to third parties,
+prepares an entry, changes state only with human approval, and leaves signed proof of every step.
 
-**É protótipo.** Só documentos sintéticos. A extração é por regra de rótulos, não há modelo de IA.
-Nenhum cliente validou a dor ([desenho e hipóteses](docs/decisoes/0001-validacao-desenho.md)).
+**It is a prototype.** Synthetic documents only. Extraction is rule-based on labels; there is no AI model.
+No customer has validated the pain ([design and hypotheses](docs/decisoes/0001-validacao-desenho.md)).
 
-## Rodar (Ubuntu 24.04, Linux 6.2+)
+## Run (Ubuntu 24.04, Linux 6.2+)
 
 ```bash
-./scripts/dev.sh            # compila, testa o limite do kernel, sobe e imprime o link
-./scripts/dev.sh --reset    # arquiva .data e recomeça
+./scripts/dev.sh            # builds, tests the kernel limit, starts, and prints the link
+./scripts/dev.sh --reset    # archives .data and starts over
 ```
 
-Precisa de Rust 1.81+ e `build-essential`; se faltar, o script diz o comando. A primeira compilação baixa as
-dependências fixadas no `Cargo.lock`. Depois disso o programa não usa internet.
+Needs Rust 1.81+ and `build-essential`; if missing, the script prints the command. The first build downloads
+the dependencies pinned in `Cargo.lock`. After that the program does not use the internet.
 
-## O limite
+## The limit
 
-- Leitor de documento: processo separado; Landlock só deixa ler a pasta de entrada; seccomp mata qualquer
-  chamada fora da lista, inclusive rede.
-- Servidor: escuta só em 127.0.0.1; seccomp impede criar conexões; Landlock restringe os arquivos.
-- Sem Landlock ABI 3+ e seccomp, não sobe.
+- Document reader: separate process; Landlock only lets it read the inbox folder; seccomp kills any system
+  call outside the allow list, network included.
+- Server: listens on 127.0.0.1 only; seccomp stops it from creating connections; Landlock restricts its files.
+- Without Landlock ABI 3+ and seccomp, it does not start.
 
-## A prova
+## The proof
 
-Cada passo é assinado (Ed25519) e encadeado; o conteúdo do documento não entra. Verificador independente:
-`scripts/verificar.py` (o comando completo aparece na tela Auditoria; precisa de `python3-cryptography`).
-A chave fica em `~/.local/share/agente-local-auditavel/`.
+Every step is signed (Ed25519) and chained; document content is never included. Independent verifier:
+`scripts/verify.py` (the full command is shown on the Audit screen; needs `python3-cryptography`).
+The key lives in `~/.local/share/agente-local-auditavel/`.
 
-## O que NÃO protege
+## What it does NOT protect against
 
-- Outro processo do mesmo usuário Linux pode ler a chave e refazer a história.
-- Corte do fim do log com o programa parado só aparece comparando um recibo guardado fora.
-- O aprovador é um nome declarado, sem autenticação.
-- Só `.txt` com "Rótulo: valor". Sem PDF, OCR, planilha.
-- Pedido HTTP sem sessão ou de outra origem é recusado, mas não entra na cadeia.
+- Another process of the same Linux user can read the key and rewrite history.
+- Truncation of the end of the log while the program is stopped only shows up by comparing a receipt kept elsewhere.
+- The approver is a declared name, with no authentication.
+- `.txt` with "Label: value" lines only. No PDF, OCR, or spreadsheets.
+- An HTTP request without a session or from another origin is refused but not added to the chain.
 
-## Desenvolvimento
+## Development
 
-`./scripts/check.sh` roda segredos, clippy, testes, build e evals. `scripts/gate-visual.mjs` tira os
-screenshots (precisa de Playwright, só para desenvolvimento).
+`./scripts/check.sh` runs secret scanning, clippy, tests, build, and evals. `scripts/gate-visual.mjs` takes the
+screenshots (needs Playwright, development only).
 
-[Demo de 90 s](docs/demo-90s.md) · [Piloto](docs/piloto.md) · [Relatório](docs/relatorio.md)
+[90-second demo](docs/demo-90s.md) · [Pilot](docs/pilot.md) · [Report](docs/report.md)

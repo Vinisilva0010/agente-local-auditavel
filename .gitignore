@@ -2,7 +2,7 @@
 .env.*
 !.env.example
 .data/
-.data-antiga-*/
+.data-old-*/
 target/
 node_modules/
 dist/

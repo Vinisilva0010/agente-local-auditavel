@@ -1,15 +1,15 @@
-# Mapa de funcionalidades
+# Feature map
 
-Atualize a cada marco. Cada linha precisa de prova executável.
+Update at every milestone. Every row needs executable proof.
 
-| Funcionalidade | Estado | Prova |
+| Feature | Status | Proof |
 |---|---|---|
-| Validar desenho antes do código | feito (hipóteses marcadas) | docs/decisoes/0001-validacao-desenho.md |
-| Abrir demo local com um comando | feito | ./scripts/dev.sh + URL local |
-| Ler documento sintético com fonte por campo | feito | testes em src/leitor.rs (screenshot no gate) |
-| Bloquear pasta/ferramenta proibida | feito | tests/integracao.rs + autoteste na partida |
-| Aprovar/recusar ação que muda estado | feito | tests/integracao.rs (screenshot no gate) |
-| Verificar log assinado e detectar adulteração | feito | scripts/verificar.py + tests/integracao.rs + tela Auditoria |
-| Transformar correção humana em eval | feito | src/avaliacao.rs + tests/integracao.rs + tela Auditoria |
-| Guia com balões na primeira tela | feito | screenshots/*-1-guia.png via scripts/gate-visual.mjs |
-| Demo de 90 s e pacote de piloto | feito (não ensaiado com pessoa) | docs/demo-90s.md, docs/piloto.md |
+| Validate design before code | done (hypotheses labeled) | docs/decisoes/0001-validacao-desenho.md |
+| Open the local demo with one command | done | ./scripts/dev.sh + local URL |
+| Read a synthetic document with a source per field | done | tests in src/reader.rs + screenshot |
+| Block a forbidden folder/tool | done | tests/integration.rs + startup self-test |
+| Approve/refuse a state-changing action | done | tests/integration.rs + screenshot |
+| Verify the signed log and detect tampering | done | scripts/verify.py + tests/integration.rs + Audit screen |
+| Turn a human correction into an eval | done | src/evals.rs + tests/integration.rs + Audit screen |
+| Balloon guide on the first screen | done | screenshots/*-1-guide.png via scripts/gate-visual.mjs |
+| 90-second demo and pilot package | done (not rehearsed with a person) | docs/demo-90s.md, docs/pilot.md |
