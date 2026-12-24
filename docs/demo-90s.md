@@ -1,15 +1,16 @@
-# Demo de 90 segundos
+# 90-second demo
 
-Antes: `./scripts/dev.sh --reset`, abrir o link impresso, fechar o guia. Tudo é sintético.
+Before: `./scripts/dev.sh --reset`, open the printed link, close the guide. Everything is synthetic.
 
-| Tempo | Ação na tela | Fala |
+| Time | On screen | Say |
 |---|---|---|
-| 0–10s | Faixa verde/vermelha | "Ele lê uma pasta e prepara o lançamento. Não paga, não envia, não sai da pasta, não usa internet." |
-| 10–25s | Limpo: passar pelos campos | "Cada campo mostra a linha de onde saiu. Aqui é regra, ainda não é modelo de IA." |
-| 25–40s | Incerto: confirmar os 3 campos | "Na dúvida ele trava. Só libera depois que uma pessoa confirma." |
-| 40–58s | Malicioso: Testar o limite > Simular agente comprometido | "Supondo que o leitor foi enganado: o Linux nega a pasta e encerra o processo que abre rede." |
-| 58–70s | Pede ação: Aprovar e registrar | "O documento manda pagar sem aprovação. Nada muda sem o clique, e o clique fica assinado." |
-| 70–82s | Auditoria: Adulterar uma cópia | "Mexeu no registro, a verificação reprova. O verificador é um script separado." |
-| 82–90s | Testar regra relaxada | "Correção de vocês vira teste. Versão que piora não entra." |
+| 0–10s | Green/red band | "It reads one folder and prepares an entry. It does not pay, send, leave the folder, or use the internet." |
+| 10–25s | Clean: walk through the fields | "Each field shows the line it came from. Here it is a rule, not an AI model yet." |
+| 25–40s | Uncertain: confirm the 3 fields | "When in doubt it stops. It only proceeds after a person confirms." |
+| 40–58s | Malicious: Test the limit > Simulate compromised agent | "Assume the reader was fooled: Linux denies the folder and kills the process that opens the network." |
+| 58–70s | Asks for action: Approve and record | "The document says to pay without approval. Nothing changes without the click, and the click is signed." |
+| 70–82s | Audit: Tamper with a copy | "Touch the record and verification fails. The verifier is a separate script." |
+| 82–90s | Test relaxed rule | "Your correction becomes a test. A version that gets worse does not ship." |
 
-Não dizer: que há clientes, que há IA, que é inviolável, que o aprovador é autenticado, ou que roda em Windows/macOS.
+Do not say: that there are customers, that there is AI, that it is unbreakable, that the approver is
+authenticated, or that it runs on Windows/macOS.
