@@ -179,7 +179,9 @@ function desenharAuditoria() {
   $("aud-estado").replaceChildren(el("div", { className: "bloco" },
     el("p", { className: "integridade" }, el("span", { className: "grande", textContent: c.eventos.length }), "registros",
       carimbo(c.integra ? ["ok", "Cadeia íntegra"] : ["nao", "Cadeia quebrada"])),
-    el("p", {}, "Impressão digital da chave: ", el("code", { textContent: estado.impressao }))));
+    el("p", {}, "Impressão digital da chave (anote fora desta máquina): ", el("code", { textContent: estado.impressao })),
+    el("p", {}, "Recibo atual (guarde fora; detecta corte do log): ", el("code", { textContent: c.recibo || "—" })),
+    el("p", {}, "Verificar sem confiar no produto: ", el("code", { textContent: `python3 scripts/verificar.py .data/estado/prova.jsonl --chave .data/estado/chave-publica.hex --impressao ${estado.impressao}` }))));
   $("aud-lista").replaceChildren(...c.eventos.map((e) => el("li", { className: "bloco" },
     el("h3", { textContent: `${e.seq}. ${TITULOS[e.tipo] || e.tipo}` }),
     el("dl", {}, ...["hora", "decisao", "ferramenta", "motivo", "origem", "aprovador", "resultado", "doc", "proposta", "manifesto", "anterior", "hash"]
@@ -205,6 +207,17 @@ for (const [aba, tela] of [["aba-mesa", "mesa"], ["aba-auditoria", "auditoria"]]
     }
   };
 }
+
+$("adulterar").onclick = async () => {
+  avisar("");
+  const r = await api("/api/adulterar", {});
+  if (r.ok) $("res-adulterar").replaceChildren(carimbo(["nao", "Cópia reprovada"]), ` ${r.v.reprovado}. O log real continua igual.`);
+};
+$("form-recibo").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const r = await api("/api/recibo", { recibo: $("recibo").value });
+  if (r.ok) $("res-recibo").replaceChildren(carimbo(r.v.confere ? ["ok", "Recibo confere"] : ["nao", "Não confere"]));
+};
 
 $("comprometido").onclick = async () => {
   avisar("");

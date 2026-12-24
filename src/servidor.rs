@@ -190,6 +190,24 @@ fn rotear(_app: &App, portao: &mut Portao, p: &http::Pedido, c: &Value) -> Resul
         ("POST", "/api/comprometido") => portao.comprometido(s("documento")).map(|r| json!({ "relato": r })),
         ("POST", "/api/revogar") => portao.revogar().map(|_| json!({})),
         ("POST", "/api/emitir") => portao.emitir().map(|_| json!({})),
+        // Compara um recibo guardado antes: pega corte do fim do log.
+        ("POST", "/api/recibo") => {
+            let v = portao.log.conferir()?;
+            let confere = s("recibo").trim().split_once(':').is_some_and(|(n, h)| {
+                n.parse::<usize>().is_ok_and(|n| n >= 1 && v.hashes.get(n - 1).is_some_and(|x| x == h))
+            });
+            Ok(json!({ "confere": confere }))
+        }
+        // Altera uma CÓPIA em memória e mostra a verificação reprovando. O log real não muda.
+        ("POST", "/api/adulterar") => {
+            portao.log.conferir()?;
+            let copia = std::fs::read_to_string(&portao.log.arquivo).map_err(|_| "sem log para copiar")?;
+            let falsa = copia.replacen("registrado", "registrada", 1);
+            match prova::verificar(&falsa, &portao.log.publica) {
+                Err(motivo) if falsa != copia => Ok(json!({ "reprovado": motivo })),
+                _ => Err("a adulteração NÃO foi detectada. Pare de usar.".into()),
+            }
+        }
         _ => Err("rota desconhecida".into()),
     }
 }

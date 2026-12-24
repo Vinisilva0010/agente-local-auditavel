@@ -62,7 +62,20 @@
   <section class="coluna" aria-labelledby="t-aud">
     <h2 id="t-aud">Auditoria</h2>
     <div id="aud-estado"></div>
-    <div id="aud-extra"></div>
+    <div class="duas">
+      <div class="bloco">
+        <h3>Mexeram no log?</h3>
+        <p>Muda uma palavra numa cópia e roda a verificação.</p>
+        <button type="button" id="adulterar" class="vermelho">Adulterar uma cópia</button>
+        <p id="res-adulterar" role="status"></p>
+      </div>
+      <form class="bloco" id="form-recibo">
+        <h3>Cortaram o fim?</h3>
+        <label for="recibo">Cole um recibo guardado antes</label>
+        <div class="botoes"><input id="recibo" required placeholder="N:hash"><button>Conferir</button></div>
+        <p id="res-recibo" role="status"></p>
+      </form>
+    </div>
     <ol class="registros" id="aud-lista"></ol>
   </section>
 </main>

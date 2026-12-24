@@ -9,6 +9,6 @@ Atualize a cada marco. Cada linha precisa de prova executável.
 | Ler documento sintético com fonte por campo | feito | testes em src/leitor.rs (screenshot no gate) |
 | Bloquear pasta/ferramenta proibida | feito | tests/integracao.rs + autoteste na partida |
 | Aprovar/recusar ação que muda estado | feito | tests/integracao.rs (screenshot no gate) |
-| Verificar log assinado e detectar adulteração | pendente | teste |
+| Verificar log assinado e detectar adulteração | feito | scripts/verificar.py + tests/integracao.rs + tela Auditoria |
 | Transformar correção humana em eval | pendente | caso de eval + regressão |
 | Guia com balões na primeira tela | pendente | screenshot desktop/celular |

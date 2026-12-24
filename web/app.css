@@ -101,6 +101,10 @@ details[open] summary::before { content: "▾"; }
 .bloco { background: var(--folha); border: 2px solid var(--tinta); border-radius: 4px; padding: 1rem; margin-bottom: 1rem; }
 .bloco h3 { margin-bottom: .5rem; }
 .bloco code, .registros code { overflow-wrap: anywhere; font-size: .92rem; }
+.duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.duas .bloco { margin: 0; }
+.duas label { display: block; margin-bottom: .4rem; }
+.duas input { flex: 1; }
 .registros { list-style: none; padding: 0; margin: 0; }
 .registros dl { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .1rem .6rem; margin: .5rem 0 0; }
 .registros dt { font-weight: 700; }

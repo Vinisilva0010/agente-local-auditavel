@@ -78,6 +78,49 @@ impl Demo {
 }
 
 #[test]
+fn verificador_independente_aprova_e_reprova_adulteracao_e_corte() {
+    let d = subir();
+    let p = d.preparar("01-limpo.txt");
+    assert_eq!(d.decidir(&p, APROVADOR).0, 200);
+    let (_, v) = d.api("GET", "/api/estado", Value::Null);
+    let impressao = v["estado"]["impressao"].as_str().unwrap().to_string();
+    let recibo = v["estado"]["cadeia"]["recibo"].as_str().unwrap().to_string();
+    assert_eq!(d.api("POST", "/api/recibo", json!({ "recibo": recibo })).1["confere"], true);
+    assert!(d.api("POST", "/api/adulterar", json!({})).1["reprovado"].is_string());
+
+    let estado = d.raiz.join("dados/estado");
+    let log = estado.join("prova.jsonl");
+    let original = std::fs::read_to_string(&log).unwrap();
+    let rodar = |conteudo: &str, extra: &[&str]| {
+        let copia = d.raiz.join("copia.jsonl");
+        std::fs::write(&copia, conteudo).unwrap();
+        let o = Command::new("python3")
+            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/verificar.py"))
+            .arg(&copia)
+            .args(["--chave", estado.join("chave-publica.hex").to_str().unwrap()])
+            .args(["--impressao", &impressao])
+            .args(extra)
+            .output()
+            .unwrap();
+        (o.status.success(), String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let doc = d.raiz.join("dados/entrada/01-limpo.txt");
+    let revela = estado.join("revelacoes.jsonl");
+    let (ok, saida) = rodar(&original, &["--recibo", &recibo, "--documento", doc.to_str().unwrap(), "--revelacoes", revela.to_str().unwrap()]);
+    assert!(ok, "{saida}");
+    assert!(!rodar(&original.replacen("registrado", "registrada", 1), &[]).0);
+    let cortado: String = original.lines().take(2).map(|l| format!("{l}\n")).collect();
+    assert!(rodar(&cortado, &[]).0, "sem recibo, o corte do fim passa: limite documentado");
+    assert!(!rodar(&cortado, &["--recibo", &recibo]).0);
+
+    // Corte com o servidor no ar: nenhuma ação nova acontece.
+    let p = d.preparar("04-acao.txt");
+    std::fs::write(&log, cortado).unwrap();
+    assert_eq!(d.decidir(&p, APROVADOR).0, 400);
+    assert_eq!(d.lancamentos(), 1);
+}
+
+#[test]
 fn sem_sessao_host_ou_origem_nada_acontece() {
     let d = subir();
     let host = format!("Host: 127.0.0.1:{}\r\n", d.porta);
