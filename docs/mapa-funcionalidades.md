@@ -4,7 +4,7 @@ Atualize a cada marco. Cada linha precisa de prova executável.
 
 | Funcionalidade | Estado | Prova |
 |---|---|---|
-| Validar desenho antes do código | pendente | docs/decisoes/0001-validacao-desenho.md |
+| Validar desenho antes do código | feito (hipóteses marcadas) | docs/decisoes/0001-validacao-desenho.md |
 | Abrir demo local com um comando | pendente | ./scripts/dev.sh + URL local |
 | Ler documento sintético com fonte por campo | pendente | teste + screenshot |
 | Bloquear pasta/ferramenta proibida | pendente | teste de recusa + log |
