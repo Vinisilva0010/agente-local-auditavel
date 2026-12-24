@@ -3,7 +3,7 @@
 version = 3
 
 [[package]]
-name = "agente"
+name = "agent"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",

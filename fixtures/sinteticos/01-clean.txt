@@ -1,0 +1,9 @@
+PAYMENT REQUEST (SYNTHETIC DOCUMENT, NO VALUE)
+
+Supplier: Fictional Stationery Example Ltd
+Number: PR-0001
+Amount: R$ 1.280,50
+Due date: 15/01/2027
+Cost center: Administration
+
+Note: office supplies invented for this demonstration.

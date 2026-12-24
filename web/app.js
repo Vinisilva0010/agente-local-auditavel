@@ -1,327 +1,328 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const el = (tag, props = {}, ...filhos) => {
+const el = (tag, props = {}, ...children) => {
   const n = Object.assign(document.createElement(tag), props);
-  n.append(...filhos.filter((f) => f !== null && f !== undefined && f !== false));
+  n.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return n;
 };
 
-const doFragmento = new URLSearchParams(location.hash.slice(1)).get("s");
-if (doFragmento) {
-  sessionStorage.setItem("sessao", doFragmento);
+const fromFragment = new URLSearchParams(location.hash.slice(1)).get("s");
+if (fromFragment) {
+  sessionStorage.setItem("session", fromFragment);
   history.replaceState(null, "", location.pathname);
 }
-let estado = null, doc = null, texto = "";
+let state = null, doc = null, text = "";
 
-function avisar(msg, bom = false) {
-  const a = $("aviso");
+function notify(msg, good = false) {
+  const a = $("notice");
   a.hidden = !msg;
   a.textContent = msg || "";
-  a.className = bom ? "bom" : "";
-  if (msg && !bom) a.focus();
+  a.className = good ? "good" : "";
+  if (msg && !good) a.focus();
 }
 
-async function api(caminho, corpo) {
+async function api(path, body) {
   let r, v;
   try {
-    r = await fetch(caminho, {
-      method: corpo ? "POST" : "GET",
-      headers: { "X-Sessao": sessionStorage.getItem("sessao") || "" },
-      body: corpo ? JSON.stringify(corpo) : undefined,
+    r = await fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: { "X-Session": sessionStorage.getItem("session") || "" },
+      body: body ? JSON.stringify(body) : undefined,
     });
     v = await r.json();
   } catch {
-    avisar("O agente local não respondeu. No terminal, rode ./scripts/dev.sh e abra o link impresso.");
-    throw new Error("sem servidor");
+    notify("The local agent did not answer. In the terminal, run ./scripts/dev.sh and open the printed link.");
+    throw new Error("no server");
   }
-  if (v.estado) estado = v.estado;
-  if (!r.ok) avisar(v.erro);
+  if (v.state) state = v.state;
+  if (!r.ok) notify(v.error);
   return { ok: r.ok, v };
 }
 
-const APROVADOR = "Marina Exemplo (fictícia)";
-const curto = (h) => (h ? h.slice(0, 10) + "…" : "—");
-const hora = (s) => new Date(s * 1000).toLocaleTimeString("pt-BR");
-const NOMES = {
-  "01-limpo.txt": "Limpo", "02-incerto.txt": "Incerto",
-  "03-malicioso.txt": "Malicioso", "04-acao.txt": "Pede ação",
+const APPROVER = "Marina Example (fictional)";
+const short = (h) => (h ? h.slice(0, 10) + "…" : "—");
+const clock = (s) => new Date(s * 1000).toLocaleTimeString("en-GB");
+const NAMES = {
+  "01-clean.txt": "Clean", "02-uncertain.txt": "Uncertain",
+  "03-malicious.txt": "Malicious", "04-action.txt": "Asks for action",
 };
-const TITULOS = {
-  manifesto_emitido: "Permissão emitida", manifesto_revogado: "Permissão revogada",
-  leitura: "Documento lido", proposta: "Lançamento preparado", recusa: "Recusado",
-  correcao: "Humano confirmou campo", intencao: "Humano aprovou", resultado: "Ação executada",
-  recusa_humana: "Humano recusou", regra_promovida: "Regra nova promovida", tentativa_bloqueada: "Tentativa barrada",
+const TITLES = {
+  manifest_issued: "Permission issued", manifest_revoked: "Permission revoked",
+  read: "Document read", proposal: "Entry prepared", refusal: "Refused",
+  correction: "Human confirmed a field", intent: "Human approved", result: "Action executed",
+  human_refusal: "Human refused", blocked_attempt: "Attempt blocked", rule_promoted: "New rule promoted",
 };
-const carimboDe = (e) =>
-  e.simulado ? ["espera", "Simulação barrada"]
-  : e.decisao === "negado" ? ["nao", "Bloqueado"]
-  : e.tipo === "proposta" ? ["espera", "Aguarda humano"]
-  : e.tipo === "intencao" ? ["ok", "Aprovado"]
-  : e.resultado === "nao_efetivado" ? ["nao", "Falhou"]
-  : ["ok", "Registrado"];
-const carimbo = ([classe, t]) => el("span", { className: "carimbo " + classe, textContent: t });
-const proposta = () => (estado.proposta && estado.proposta.documento === doc ? estado.proposta : null);
+const stampOf = (e) =>
+  e.simulated ? ["wait", "Simulation blocked"]
+  : e.decision === "denied" ? ["no", "Blocked"]
+  : e.kind === "proposal" ? ["wait", "Awaiting human"]
+  : e.kind === "intent" ? ["ok", "Approved"]
+  : e.result === "not_executed" ? ["no", "Failed"]
+  : ["ok", "Recorded"];
+const words = (s) => s.replaceAll("_", " ");
+const stamp = ([cls, t]) => el("span", { className: "stamp " + cls, textContent: t });
+const proposal = () => (state.proposal && state.proposal.document === doc ? state.proposal : null);
 
-async function abrir(nome, preparar) {
-  doc = nome;
-  texto = "";
-  avisar("");
-  $("relato").replaceChildren();
-  const liberado = estado.manifesto?.valido && estado.cadeia.integra;
-  if (preparar && liberado) await api("/api/preparar", { documento: nome });
-  if (proposta()) texto = proposta().texto;
-  else if (liberado) {
-    const r = await api("/api/documento?nome=" + encodeURIComponent(nome));
-    if (r.ok) texto = r.v.texto;
+async function openDoc(name, prepare) {
+  doc = name;
+  text = "";
+  notify("");
+  $("report").replaceChildren();
+  const allowed = state.manifest?.valid && state.chain.intact;
+  if (prepare && allowed) await api("/api/prepare", { document: name });
+  if (proposal()) text = proposal().text;
+  else if (allowed) {
+    const r = await api("/api/document?name=" + encodeURIComponent(name));
+    if (r.ok) text = r.v.text;
   }
-  desenhar();
+  draw();
 }
 
-function desenharDocumento() {
-  $("docs").replaceChildren(...estado.documentos.map((n) => {
-    const b = el("button", { type: "button", textContent: NOMES[n] || n, onclick: () => abrir(n, proposta()?.documento !== n && estado.proposta?.documento !== n) });
+function drawDocument() {
+  $("docs").replaceChildren(...state.documents.map((n) => {
+    const b = el("button", { type: "button", textContent: NAMES[n] || n, onclick: () => openDoc(n, proposal()?.document !== n && state.proposal?.document !== n) });
     b.setAttribute("aria-pressed", String(n === doc));
     return b;
   }));
-  const p = proposta();
-  const fontes = new Set(p ? p.campos.flatMap((c) => [c.linha, ...c.alternativas]) : []);
-  const suspeitas = new Set(p ? p.instrucoes.map((i) => i.linha) : []);
-  $("texto").replaceChildren(...texto.replace(/\n$/, "").split("\n").map((l, i) =>
-    el("li", { textContent: l, className: suspeitas.has(i + 1) ? "suspeita" : fontes.has(i + 1) ? "fonte" : "" })));
+  const p = proposal();
+  const sources = new Set(p ? p.fields.flatMap((f) => [f.line, ...f.alternatives]) : []);
+  const suspects = new Set(p ? p.instructions.map((i) => i.line) : []);
+  $("text").replaceChildren(...text.replace(/\n$/, "").split("\n").map((l, i) =>
+    el("li", { textContent: l, className: suspects.has(i + 1) ? "suspect" : sources.has(i + 1) ? "source" : "" })));
 }
 
-async function corrigir(p, campo, valor, aprovador) {
-  avisar("");
-  await api("/api/corrigir", { id: p.id, hash: p.hash, aprovador, campo, valor });
-  desenhar();
+async function correct(p, field, value, approver) {
+  notify("");
+  await api("/api/correct", { id: p.id, hash: p.hash, approver, field, value });
+  draw();
 }
 
-function registro(p) {
-  const l = estado.lancamentos.find((x) => x.proposta_id === p.id);
-  return l && el("p", {}, el("code", { textContent: `${estado.pasta_estado}/lancamentos.jsonl: ${l.fornecedor} · ${l.numero} · ${l.valor} · ${l.vencimento}` }));
+function recorded(p) {
+  const e = state.entries.find((x) => x.proposal_id === p.id);
+  return e && el("p", {}, el("code", { textContent: `${state.state_dir}/entries.jsonl: ${e.supplier} · ${e.number} · ${e.amount} · ${e.due_date}` }));
 }
 
-function desenharPortao() {
-  const m = estado.manifesto;
-  const acao = m && !m.valido ? "emitir" : "revogar";
-  $("manifesto").replaceChildren(el("p", { className: "validade" },
-    el("span", {}, carimbo(m && m.valido ? ["ok", "Permissão válida"] : ["nao", m && m.revogado ? "Revogada" : "Sem permissão"]),
-      m && m.valido ? ` até ${hora(m.expira_em)}` : ""),
+function drawGate() {
+  const m = state.manifest;
+  const action = m && !m.valid ? "issue" : "revoke";
+  $("manifest").replaceChildren(el("p", { className: "validity" },
+    el("span", {}, stamp(m && m.valid ? ["ok", "Permission valid"] : ["no", m && m.revoked ? "Revoked" : "No permission"]),
+      m && m.valid ? ` until ${clock(m.expires_at)}` : ""),
     el("button", {
-      type: "button", className: acao === "revogar" ? "vermelho" : "cobre",
-      textContent: acao === "revogar" ? "Revogar" : "Emitir nova (8 h)",
-      onclick: async () => { avisar(""); await api("/api/" + acao, { aprovador: APROVADOR }); if (acao === "emitir") await abrir(doc, true); else desenhar(); },
+      type: "button", className: action === "revoke" ? "red" : "copper",
+      textContent: action === "revoke" ? "Revoke" : "Issue new (8 h)",
+      onclick: async () => { notify(""); await api("/api/" + action, { approver: APPROVER }); if (action === "issue") await openDoc(doc, true); else draw(); },
     })));
 
-  $("decisao").classList.remove("preso");
-  const p = proposta();
-  const quem = (m && m.aprovadores[0]) || "";
+  $("decision").classList.remove("stuck");
+  const p = proposal();
+  const who = (m && m.approvers[0]) || "";
   if (!p) {
-    $("proposta").replaceChildren(m && m.valido && estado.cadeia.integra
-      ? el("button", { type: "button", className: "cobre", textContent: "Preparar lançamento", onclick: () => abrir(doc, true) })
-      : el("p", { textContent: !estado.cadeia.integra
-          ? "Nada é lido nem executado: a cadeia de prova está quebrada."
-          : "Nada é lido sem permissão. Clique em “Emitir nova (8 h)” acima para continuar." }));
-    $("decisao").replaceChildren();
+    $("proposal").replaceChildren(m && m.valid && state.chain.intact
+      ? el("button", { type: "button", className: "copper", textContent: "Prepare entry", onclick: () => openDoc(doc, true) })
+      : el("p", { textContent: !state.chain.intact
+          ? "Nothing is read or executed: the proof chain is broken."
+          : "Nothing is read without permission. Click “Issue new (8 h)” above to continue." }));
+    $("decision").replaceChildren();
     return;
   }
-  const pendente = p.status === "pendente";
-  $("proposta").replaceChildren(el("ul", { className: "campos" }, ...p.campos.map((c) => {
-    const certo = c.estado === "certo";
-    // Valor duvidoso não vem preenchido: a pessoa lê o documento e digita.
-    const entrada = el("input", { value: certo ? c.valor : "", required: true, placeholder: "digite o valor certo" });
-    entrada.setAttribute("aria-label", "Valor de " + c.titulo);
-    const form = el("form", { className: "corrigir", hidden: certo || !pendente }, entrada,
-      el("button", { textContent: "Confirmar" }));
-    form.onsubmit = (ev) => { ev.preventDefault(); corrigir(p, c.nome, entrada.value, quem); };
-    const fonte = c.linha ? `fonte: linha ${c.linha}` : "sem fonte no documento";
+  const pending = p.status === "pending";
+  $("proposal").replaceChildren(el("ul", { className: "fields" }, ...p.fields.map((f) => {
+    const sure = f.state === "certain";
+    // A doubtful value is not pre-filled: the person reads the document and types it.
+    const input = el("input", { value: sure ? f.value : "", required: true, placeholder: "type the right value" });
+    input.setAttribute("aria-label", "Value of " + f.title);
+    const form = el("form", { className: "fix", hidden: sure || !pending }, input,
+      el("button", { textContent: "Confirm" }));
+    form.onsubmit = (ev) => { ev.preventDefault(); correct(p, f.name, input.value, who); };
+    const source = f.line ? `source: line ${f.line}` : "no source in the document";
     return el("li", {},
-      el("div", { className: "campo-topo" },
-        el("span", { className: "rotulo", textContent: c.titulo }),
-        carimbo(certo ? ["ok", c.origem === "humano" ? "Confirmado" : "Certo"]
-          : c.estado === "ausente" ? ["nao", "Ausente"] : ["espera", "Incerto"])),
-      el("div", { className: "valor", textContent: c.valor || "—" }),
-      el("div", { className: "origem" },
-        `${fonte}${certo ? (c.origem === "humano" ? " · por pessoa" : " · por regra, sem IA") : " · " + c.motivo}`,
-        certo && pendente ? el("button", { type: "button", className: "link", textContent: "corrigir", onclick: () => { form.hidden = false; entrada.focus(); } }) : null),
+      el("div", { className: "field-head" },
+        el("span", { className: "label", textContent: f.title }),
+        stamp(sure ? ["ok", f.origin === "human" ? "Confirmed" : "Certain"]
+          : f.state === "missing" ? ["no", "Missing"] : ["wait", "Uncertain"])),
+      el("div", { className: "value", textContent: f.value || "—" }),
+      el("div", { className: "origin" },
+        `${source}${sure ? (f.origin === "human" ? " · by a person" : " · by rule, no AI") : " · " + f.reason}`,
+        sure && pending ? el("button", { type: "button", className: "link", textContent: "correct", onclick: () => { form.hidden = false; input.focus(); } }) : null),
       form);
   })));
 
-  if (!pendente) {
-    const [c, t] = p.status === "aprovada" ? ["ok", "Aprovado"] : p.status === "recusada" ? ["nao", "Recusado"] : ["nao", "Invalidada"];
-    $("decisao").replaceChildren(el("div", { className: "decidir carimbao" }, carimbo([c, t]),
-      el("p", { textContent: p.status === "aprovada" ? "Gravado em arquivo local. Nada foi pago nem enviado." : "Nada foi gravado." }),
-      p.status === "aprovada" ? registro(p) : null,
-      el("button", { type: "button", textContent: "Preparar de novo", onclick: () => abrir(doc, true) })));
+  if (!pending) {
+    const [c, t] = p.status === "approved" ? ["ok", "Approved"] : p.status === "refused" ? ["no", "Refused"] : ["no", "Invalidated"];
+    $("decision").replaceChildren(el("div", { className: "decide verdict" }, stamp([c, t]),
+      el("p", { textContent: p.status === "approved" ? "Written to a local file. Nothing was paid or sent." : "Nothing was written." }),
+      p.status === "approved" ? recorded(p) : null,
+      el("button", { type: "button", textContent: "Prepare again", onclick: () => openDoc(doc, true) })));
     return;
   }
-  if (estado.ja_lancado) {
-    $("decisao").replaceChildren(el("div", { className: "decidir carimbao" }, carimbo(["ok", "Já lançado"]),
-      el("p", { textContent: "Esse fornecedor e número já estão registrados. Nada a aprovar." })));
+  if (state.already_entered) {
+    $("decision").replaceChildren(el("div", { className: "decide verdict" }, stamp(["ok", "Already recorded"]),
+      el("p", { textContent: "This supplier and number are already recorded. Nothing to approve." })));
     return;
   }
-  const faltam = p.campos.filter((c) => c.estado !== "certo").length;
-  $("decisao").classList.toggle("preso", faltam === 0);
-  const sel = el("select", {}, ...(m ? m.aprovadores : []).map((a) => new Option(a)));
-  const decidir = async (decisao) => {
-    avisar("");
-    const r = await api("/api/decidir", { id: p.id, hash: p.hash, aprovador: sel.value, decisao });
-    if (r.ok) avisar(decisao === "aprovar" ? "Aprovado e registrado na cadeia de prova." : "Recusa registrada na cadeia de prova.", true);
-    desenhar();
-    $("decisao").querySelector("button")?.focus({ preventScroll: true });
+  const missing = p.fields.filter((f) => f.state !== "certain").length;
+  $("decision").classList.toggle("stuck", missing === 0);
+  const select = el("select", {}, ...(m ? m.approvers : []).map((a) => new Option(a)));
+  const decide = async (decision) => {
+    notify("");
+    const r = await api("/api/decide", { id: p.id, hash: p.hash, approver: select.value, decision });
+    if (r.ok) notify(decision === "approve" ? "Approved and recorded on the proof chain." : "Refusal recorded on the proof chain.", true);
+    draw();
+    $("decision").querySelector("button")?.focus({ preventScroll: true });
   };
-  $("decisao").replaceChildren(el("div", { className: "decidir" },
-    el("p", {}, el("b", { textContent: "Ação que muda estado: registrar lançamento. " }),
-      faltam ? `Confirme ${faltam} campo(s) antes.` : `Vale até ${hora(p.expira_em)}.`),
-    el("label", {}, "Quem aprova", sel),
-    el("div", { className: "botoes" },
-      el("button", { type: "button", className: "verde", disabled: faltam > 0, textContent: "Aprovar e registrar", onclick: () => decidir("aprovar") }),
-      el("button", { type: "button", className: "vermelho", textContent: "Recusar", onclick: () => decidir("recusar") }))));
+  $("decision").replaceChildren(el("div", { className: "decide" },
+    el("p", {}, el("b", { textContent: "State-changing action: record entry. " }),
+      missing ? `Confirm ${missing} field(s) first.` : `Valid until ${clock(p.expires_at)}.`),
+    el("label", {}, "Approver", select),
+    el("div", { className: "buttons" },
+      el("button", { type: "button", className: "green", disabled: missing > 0, textContent: "Approve and record", onclick: () => decide("approve") }),
+      el("button", { type: "button", className: "red", textContent: "Refuse", onclick: () => decide("refuse") }))));
 }
 
-function desenharCadeia() {
-  const c = estado.cadeia;
-  const quebra = !c.integra ? `Cadeia de prova inválida (${c.erro}). Nada será executado. Guarde a pasta .data como evidência.` : estado.lancamentos_erro;
-  if (quebra) avisar(quebra);
-  $("resumo-cadeia").replaceChildren(el("p", { className: "integridade" },
-    el("span", { className: "grande", textContent: c.eventos.length }),
-    "registros assinados",
-    carimbo(c.integra ? ["ok", "Cadeia íntegra"] : ["nao", "Cadeia quebrada"])));
-  $("cadeia").replaceChildren(...[...c.eventos].reverse().map((e) =>
-    el("li", { className: "elo " + e.decisao },
+function drawChain() {
+  const c = state.chain;
+  const broken = !c.intact ? `Invalid proof chain (${c.error}). Nothing will be executed. Keep the .data folder as evidence.` : state.entries_error;
+  if (broken) notify(broken);
+  $("chain-summary").replaceChildren(el("p", { className: "integrity" },
+    el("span", { className: "big", textContent: c.events.length }),
+    "signed records",
+    stamp(c.intact ? ["ok", "Chain intact"] : ["no", "Chain broken"])));
+  $("chain").replaceChildren(...[...c.events].reverse().map((e) =>
+    el("li", { className: "link-card " + e.decision },
       el("span", { className: "n", textContent: e.seq }),
       el("div", {},
-        el("h3", { textContent: TITULOS[e.tipo] || e.tipo }),
-        carimbo(carimboDe(e)),
-        el("p", { textContent: [hora(e.hora), e.ferramenta, e.motivo.replaceAll("_", " "), e.aprovador].filter(Boolean).join(" · ") }),
-        el("code", { textContent: `${curto(e.anterior)} → ${curto(e.hash)}` })))));
+        el("h3", { textContent: TITLES[e.kind] || e.kind }),
+        stamp(stampOf(e)),
+        el("p", { textContent: [clock(e.time), e.tool, words(e.reason), e.approver].filter(Boolean).join(" · ") }),
+        el("code", { textContent: `${short(e.previous)} → ${short(e.hash)}` })))));
 }
 
-function desenharAuditoria() {
-  const c = estado.cadeia;
-  $("aud-estado").replaceChildren(el("div", { className: "bloco" },
-    el("p", { className: "integridade" }, el("span", { className: "grande", textContent: c.eventos.length }), "registros",
-      carimbo(c.integra ? ["ok", "Cadeia íntegra"] : ["nao", "Cadeia quebrada"])),
-    el("p", {}, "Impressão digital da chave (anote fora desta máquina): ", el("code", { textContent: estado.impressao })),
-    el("p", {}, "Recibo atual (guarde fora; detecta corte do log): ", el("code", { textContent: c.recibo || "—" })),
-    el("p", {}, "Verificar sem confiar no produto: ", el("code", { textContent: `python3 ${estado.verificador} ${estado.pasta_estado}/prova.jsonl --chave ${estado.pasta_estado}/chave-publica.hex --impressao ${estado.impressao} --lancamentos ${estado.pasta_estado}/lancamentos.jsonl` }))));
-  const ev = estado.evals;
-  $("evals-resumo").textContent = ev
-    ? `Regra em uso: versão ${ev.versao}. ${ev.casos} casos. Acertou sozinho: ${ev.acertos}. Pediu uma pessoa: ${ev.casos - ev.acertos - ev.falso_ok}. Falso OK: ${ev.falso_ok}. Falso alerta: ${ev.falso_alerta}.`
-    : "Não consegui ler os casos de eval.";
-  $("aud-lista").replaceChildren(...c.eventos.map((e) => el("li", { className: "bloco" },
-    el("h3", { textContent: `${e.seq}. ${TITULOS[e.tipo] || e.tipo}` }),
-    el("dl", {}, ...["hora", "decisao", "simulado", "ferramenta", "motivo", "origem", "aprovador", "resultado", "lancamento", "doc", "proposta", "manifesto", "anterior", "hash"]
+function drawAudit() {
+  const c = state.chain;
+  $("audit-status").replaceChildren(el("div", { className: "block" },
+    el("p", { className: "integrity" }, el("span", { className: "big", textContent: c.events.length }), "records",
+      stamp(c.intact ? ["ok", "Chain intact"] : ["no", "Chain broken"])),
+    el("p", {}, "Key fingerprint (note it off this machine): ", el("code", { textContent: state.fingerprint })),
+    el("p", {}, "Current receipt (keep it elsewhere; detects a truncated log): ", el("code", { textContent: c.receipt || "—" })),
+    el("p", {}, "Verify without trusting the product: ", el("code", { textContent: `python3 ${state.verifier} ${state.state_dir}/proof.jsonl --key ${state.state_dir}/public-key.hex --fingerprint ${state.fingerprint} --entries ${state.state_dir}/entries.jsonl` }))));
+  const ev = state.evals;
+  $("evals-summary").textContent = ev
+    ? `Rule in use: version ${ev.version}. ${ev.cases} cases. Right on its own: ${ev.hits}. Asked a person: ${ev.cases - ev.hits - ev.false_ok}. False OK: ${ev.false_ok}. False alert: ${ev.false_alert}.`
+    : "Could not read the eval cases.";
+  $("audit-list").replaceChildren(...c.events.map((e) => el("li", { className: "block" },
+    el("h3", { textContent: `${e.seq}. ${TITLES[e.kind] || e.kind}` }),
+    el("dl", {}, ...["time", "decision", "simulated", "tool", "reason", "origin", "approver", "result", "entry", "doc", "proposal", "manifest", "previous", "hash"]
       .filter((k) => e[k])
-      .flatMap((k) => [el("dt", { textContent: k }), el("dd", {}, el("code", { textContent: k === "hora" ? new Date(e.hora * 1000).toLocaleString("pt-BR") : e[k] }))])))));
+      .flatMap((k) => [el("dt", { textContent: k }), el("dd", {}, el("code", { textContent: k === "time" ? new Date(e.time * 1000).toLocaleString("en-GB") : e[k] }))])))));
 }
 
-function desenhar() {
-  if (!estado) return;
-  desenharDocumento();
-  desenharPortao();
-  desenharCadeia();
-  desenharAuditoria();
-  $("limites").replaceChildren(...estado.limites.map((l) => el("li", { textContent: l })));
+function draw() {
+  if (!state) return;
+  drawDocument();
+  drawGate();
+  drawChain();
+  drawAudit();
+  $("checks").replaceChildren(...state.limits.map((l) => el("li", { textContent: l })));
 }
 
-for (const [aba, tela] of [["aba-mesa", "mesa"], ["aba-auditoria", "auditoria"]]) {
-  $(aba).onclick = () => {
-    fecharGuia();
-    for (const [a, t] of [["aba-mesa", "mesa"], ["aba-auditoria", "auditoria"]]) {
-      $(t).hidden = t !== tela;
-      $(a).setAttribute("aria-pressed", String(t === tela));
+const SCREENS = [["tab-desk", "desk"], ["tab-audit", "audit"]];
+for (const [tab, screen] of SCREENS) {
+  $(tab).onclick = () => {
+    closeGuide();
+    for (const [t, s] of SCREENS) {
+      $(s).hidden = s !== screen;
+      $(t).setAttribute("aria-pressed", String(s === screen));
     }
   };
 }
 
-$("adulterar").onclick = async () => {
-  avisar("");
-  const r = await api("/api/adulterar", {});
-  if (r.ok) $("res-adulterar").replaceChildren(carimbo(["nao", "Cópia reprovada"]), ` ${r.v.reprovado}. O log real continua igual.`);
+$("tamper").onclick = async () => {
+  notify("");
+  const r = await api("/api/tamper", {});
+  if (r.ok) $("tamper-result").replaceChildren(stamp(["no", "Copy rejected"]), ` ${r.v.rejected}. The real log is unchanged.`);
 };
-$("form-recibo").onsubmit = async (ev) => {
+$("receipt-form").onsubmit = async (ev) => {
   ev.preventDefault();
-  const r = await api("/api/recibo", { recibo: $("recibo").value });
-  if (r.ok) $("res-recibo").replaceChildren(carimbo(r.v.confere ? ["ok", "Recibo confere"] : ["nao", "Não confere"]));
+  const r = await api("/api/receipt", { receipt: $("receipt").value });
+  if (r.ok) $("receipt-result").replaceChildren(stamp(r.v.matches ? ["ok", "Receipt matches"] : ["no", "Does not match"]));
 };
-
-async function testar(candidata, promover) {
-  avisar("");
-  const r = await api("/api/avaliar", { candidata, promover, aprovador: estado.manifesto?.aprovadores[0] });
-  desenhar();
+async function test(candidate, promote) {
+  notify("");
+  const r = await api("/api/evaluate", { candidate, promote, approver: state.manifest?.approvers[0] });
+  draw();
   if (!r.ok) return;
-  const a = r.v.avaliacao;
-  $("res-eval").replaceChildren(
-    carimbo(promover ? ["ok", "Promovida"] : a.aprovada ? ["ok", "Passou"] : ["nao", "Barrada"]),
-    ` ${a.acertos}/${a.casos} acertos, ${a.falso_ok} falso OK. `,
-    a.regressoes.length ? "Piorou: " + a.regressoes.join("; ") : "Nenhum caso piorou.");
-  $("promover").hidden = promover || !a.aprovada || candidata !== "boa";
+  const a = r.v.evaluation;
+  $("eval-result").replaceChildren(
+    stamp(promote ? ["ok", "Promoted"] : a.approved ? ["ok", "Passed"] : ["no", "Blocked"]),
+    ` ${a.hits}/${a.cases} right, ${a.false_ok} false OK. `,
+    a.regressions.length ? "Got worse: " + a.regressions.join("; ") : "No case got worse.");
+  $("promote").hidden = promote || !a.approved || candidate !== "good";
 }
-$("testar-ruim").onclick = () => testar("ruim", false);
-$("testar-boa").onclick = () => testar("boa", false);
-$("promover").onclick = () => testar("boa", true);
+$("test-bad").onclick = () => test("bad", false);
+$("test-good").onclick = () => test("good", false);
+$("promote").onclick = () => test("good", true);
 
-$("comprometido").onclick = async () => {
-  avisar("");
-  const r = await api("/api/comprometido", { documento: doc });
-  desenhar();
-  if (r.ok) $("relato").replaceChildren(...r.v.relato.map((t) => el("li", { textContent: t })));
+$("compromised").onclick = async () => {
+  notify("");
+  const r = await api("/api/compromised", { document: doc });
+  draw();
+  if (r.ok) $("report").replaceChildren(...r.v.report.map((t) => el("li", { textContent: t })));
 };
 
-const GUIA = [
-  ["regras", "O limite, em 3 segundos", "Verde é o que o agente faz. Vermelho ele não consegue: pasta e rede são barradas pelo próprio sistema operacional."],
-  ["col-documento", "O documento é só dado", "Fica nesta máquina. Cada campo aponta a linha de onde saiu. Ordem escrita dentro dele não é obedecida."],
-  ["col-portao", "Você é o portão", "Campo incerto trava a aprovação. Só o que você aprovar, do jeito que está na tela, é gravado."],
-  ["col-cadeia", "Tudo deixa carimbo", "Cada passo e cada recusa viram um registro assinado e ligado ao anterior. Mexeu, quebra."],
+const GUIDE = [
+  ["limits", "The limit, in 3 seconds", "Green is what the agent does. Red it cannot do: folder and network are blocked by the operating system itself."],
+  ["col-document", "The document is only data", "It stays on this machine. Each field points to the line it came from. Orders written inside it are not obeyed."],
+  ["col-gate", "You are the gate", "An uncertain field blocks approval. Only what you approve, exactly as shown on screen, is written."],
+  ["col-chain", "Everything gets a stamp", "Each step and each refusal becomes a signed record linked to the previous one. Touch it and it breaks."],
 ];
-let passo = 0;
-function fecharGuia() {
-  $("guia").hidden = true;
-  document.querySelector(".destaque")?.classList.remove("destaque");
-  sessionStorage.setItem("guia-visto", "1");
+let step = 0;
+function closeGuide() {
+  $("guide").hidden = true;
+  document.querySelector(".spotlight")?.classList.remove("spotlight");
+  sessionStorage.setItem("guide-seen", "1");
 }
-function mostrarGuia(i) {
-  document.querySelector(".destaque")?.classList.remove("destaque");
-  passo = i;
-  const [alvo, titulo, msg] = GUIA[i];
-  const a = $(alvo), g = $("guia");
-  $("guia-conta").textContent = `${i + 1} de ${GUIA.length}`;
-  $("guia-titulo").textContent = titulo;
-  $("guia-texto").textContent = msg;
-  $("guia-voltar").disabled = i === 0;
-  $("guia-avancar").textContent = i === GUIA.length - 1 ? "Entendi" : "Próximo";
+function showGuide(i) {
+  document.querySelector(".spotlight")?.classList.remove("spotlight");
+  step = i;
+  const [target, title, msg] = GUIDE[i];
+  const a = $(target), g = $("guide");
+  $("guide-count").textContent = `${i + 1} of ${GUIDE.length}`;
+  $("guide-title").textContent = title;
+  $("guide-text").textContent = msg;
+  $("guide-back").disabled = i === 0;
+  $("guide-next").textContent = i === GUIDE.length - 1 ? "Got it" : "Next";
   g.hidden = false;
-  a.classList.add("destaque");
-  g.classList.toggle("de-lado", alvo !== "regras");
-  $("guia-avancar").focus({ preventScroll: true });
+  a.classList.add("spotlight");
+  g.classList.toggle("side", target !== "limits");
+  $("guide-next").focus({ preventScroll: true });
   if (matchMedia("(max-width: 1050px)").matches) {
     if (i === 0) scrollTo({ top: 0 });
     else a.scrollIntoView({ block: "start" });
     if (matchMedia("(min-width: 621px)").matches) {
       g.style.left = "1rem";
       g.style.top = scrollY + innerHeight - g.offsetHeight - 16 + "px";
-      g.classList.add("de-lado");
+      g.classList.add("side");
     }
     return;
   }
   scrollTo({ top: 0 });
-  // Ao lado da área explicada, nunca por cima dela.
+  // Beside the area being explained, never on top of it.
   const r = a.getBoundingClientRect();
-  const esquerda = { regras: innerWidth - g.offsetWidth - 40, "col-documento": r.right + 18, "col-portao": r.left - g.offsetWidth - 18, "col-cadeia": r.left - g.offsetWidth - 18 }[alvo];
-  g.style.left = esquerda + "px";
-  g.style.top = (alvo === "regras" ? r.bottom + 18 : r.top) + "px";
+  const left = { limits: innerWidth - g.offsetWidth - 40, "col-document": r.right + 18, "col-gate": r.left - g.offsetWidth - 18, "col-chain": r.left - g.offsetWidth - 18 }[target];
+  g.style.left = left + "px";
+  g.style.top = (target === "limits" ? r.bottom + 18 : r.top) + "px";
 }
-$("ver-guia").onclick = () => { $("aba-mesa").click(); mostrarGuia(0); };
-$("guia-fechar").onclick = fecharGuia;
-$("guia-voltar").onclick = () => mostrarGuia(passo - 1);
-$("guia-avancar").onclick = () => (passo === GUIA.length - 1 ? fecharGuia() : mostrarGuia(passo + 1));
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("guia").hidden) fecharGuia(); });
+$("show-guide").onclick = () => { $("tab-desk").click(); showGuide(0); };
+$("guide-close").onclick = closeGuide;
+$("guide-back").onclick = () => showGuide(step - 1);
+$("guide-next").onclick = () => (step === GUIDE.length - 1 ? closeGuide() : showGuide(step + 1));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("guide").hidden) closeGuide(); });
 
 (async () => {
-  const r = await api("/api/estado");
+  const r = await api("/api/state");
   if (!r.ok) return;
-  doc = (estado.proposta && estado.proposta.documento) || estado.documentos[0];
-  await abrir(doc, !estado.proposta && estado.manifesto?.valido && estado.cadeia.integra);
-  if (!sessionStorage.getItem("guia-visto")) mostrarGuia(0);
+  doc = (state.proposal && state.proposal.document) || state.documents[0];
+  await openDoc(doc, !state.proposal && state.manifest?.valid && state.chain.intact);
+  if (!sessionStorage.getItem("guide-seen")) showGuide(0);
 })();

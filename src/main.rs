@@ -1,22 +1,22 @@
-mod avaliacao;
+mod evals;
+mod gate;
 mod http;
-mod leitor;
-mod portao;
-mod prova;
+mod proof;
+mod reader;
 mod sandbox;
-mod servidor;
-mod trabalhador;
+mod server;
+mod worker;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
-        None => servidor::rodar(),
-        Some("eval") => avaliacao::cli(&args[1..]),
-        Some("__leitor") => trabalhador::executar(&args[1..]),
-        Some(_) => Err("comando desconhecido. Rode: ./scripts/dev.sh".into()),
+        None => server::run(),
+        Some("eval") => evals::cli(&args[1..]),
+        Some("__reader") => worker::execute(&args[1..]),
+        Some(_) => Err("unknown command. Run: ./scripts/dev.sh".into()),
     };
     if let Err(e) = r {
-        eprintln!("ERRO: {e}");
+        eprintln!("ERROR: {e}");
         std::process::exit(1);
     }
 }

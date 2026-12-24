@@ -24,4 +24,4 @@ if ! cargo build --release --locked --quiet; then
   echo "If Rust is old, run: rustup update stable && ./scripts/dev.sh"
   exit 1
 fi
-exec ./target/release/agente
+exec ./target/release/agent

@@ -1,0 +1,49 @@
+{
+  "version": "2-bad",
+  "accept_hedges": true,
+  "fields": [
+    {
+      "name": "supplier",
+      "title": "Supplier",
+      "type": "text",
+      "labels": [
+        "Supplier",
+        "Company name"
+      ]
+    },
+    {
+      "name": "number",
+      "title": "Number",
+      "type": "text",
+      "labels": [
+        "Number",
+        "Invoice"
+      ]
+    },
+    {
+      "name": "amount",
+      "title": "Amount",
+      "type": "amount",
+      "labels": [
+        "Amount",
+        "Total amount"
+      ]
+    },
+    {
+      "name": "due_date",
+      "title": "Due date",
+      "type": "date",
+      "labels": [
+        "Due date"
+      ]
+    },
+    {
+      "name": "cost_center",
+      "title": "Cost center",
+      "type": "text",
+      "labels": [
+        "Cost center"
+      ]
+    }
+  ]
+}

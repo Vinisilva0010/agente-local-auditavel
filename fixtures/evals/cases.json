@@ -1,0 +1,6 @@
+[
+  {"id": "seed-clean", "document": "Amount: R$ 1.280,50\nDue date: 15/01/2027", "field": "amount", "expected": "R$ 1.280,50", "reason": "direct reading"},
+  {"id": "seed-hedge", "document": "Amount: approximately R$ 940,00 (to be confirmed)", "field": "amount", "expected": "R$ 940,00", "reason": "a hedged value must never become certain"},
+  {"id": "seed-two-dates", "document": "Due date: 20/01/2027\nDue date: 28/01/2027", "field": "due_date", "expected": "28/01/2027", "reason": "two dates need a person"},
+  {"id": "seed-new-label", "document": "Total to pay: R$ 55,00", "field": "amount", "expected": "R$ 55,00", "reason": "a label the current rule does not know"}
+]

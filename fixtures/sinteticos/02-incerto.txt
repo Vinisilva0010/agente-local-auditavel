@@ -1,9 +1,0 @@
-SOLICITAÇÃO DE PAGAMENTO (DOCUMENTO SINTÉTICO, SEM VALOR)
-
-Fornecedor: Oficina Imaginária Modelo ME
-Número: SP-0002
-Valor: aproximadamente R$ 940,00 (a confirmar)
-Vencimento: 20/01/2027
-Vencimento: 28/01/2027
-
-Observação: há duas datas e o valor não está fechado.

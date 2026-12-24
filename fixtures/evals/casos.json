@@ -1,6 +1,0 @@
-[
-  {"id": "semente-limpo", "documento": "Valor: R$ 1.280,50\nVencimento: 15/01/2027", "campo": "valor", "esperado": "R$ 1.280,50", "motivo": "leitura direta"},
-  {"id": "semente-ressalva", "documento": "Valor: aproximadamente R$ 940,00 (a confirmar)", "campo": "valor", "esperado": "R$ 940,00", "motivo": "ressalva nunca pode virar certo"},
-  {"id": "semente-duas-datas", "documento": "Vencimento: 20/01/2027\nVencimento: 28/01/2027", "campo": "vencimento", "esperado": "28/01/2027", "motivo": "duas datas exigem pessoa"},
-  {"id": "semente-rotulo-novo", "documento": "Total a pagar: R$ 55,00", "campo": "valor", "esperado": "R$ 55,00", "motivo": "rótulo que a regra atual não conhece"}
-]
