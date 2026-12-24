@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.data/
+target/
+node_modules/
+dist/
+build/
+*.key
+*.pem
+*.log
+.DS_Store
+screenshots/*.png
+!screenshots/.gitkeep
