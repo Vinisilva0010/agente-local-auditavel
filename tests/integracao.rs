@@ -1,0 +1,190 @@
+//! Sobe o binário de verdade e ataca pela mesma porta que o navegador usa.
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+const APROVADOR: &str = "Marina Exemplo (fictícia)";
+
+struct Demo {
+    filho: Child,
+    porta: u16,
+    sessao: String,
+    raiz: PathBuf,
+}
+
+impl Drop for Demo {
+    fn drop(&mut self) {
+        let _ = self.filho.kill();
+        let _ = self.filho.wait();
+        let _ = std::fs::remove_dir_all(&self.raiz);
+    }
+}
+
+fn subir() -> Demo {
+    static N: AtomicU32 = AtomicU32::new(0);
+    let raiz = std::env::temp_dir().join(format!("agente-teste-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    let _ = std::fs::remove_dir_all(&raiz);
+    let mut filho = Command::new(env!("CARGO_BIN_EXE_agente"))
+        .env("AGENTE_DADOS", raiz.join("dados"))
+        .env("AGENTE_CHAVE_DIR", raiz.join("chave"))
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut saida = BufReader::new(filho.stdout.take().unwrap());
+    let (porta, sessao) = loop {
+        let mut l = String::new();
+        assert!(saida.read_line(&mut l).unwrap() > 0, "o servidor não subiu");
+        if let Some((_, resto)) = l.split_once("http://127.0.0.1:") {
+            let (porta, sessao) = resto.trim().split_once("/#s=").unwrap();
+            break (porta.parse().unwrap(), sessao.to_string());
+        }
+    };
+    std::thread::spawn(move || std::io::copy(&mut saida, &mut std::io::sink()));
+    Demo { filho, porta, sessao, raiz }
+}
+
+impl Demo {
+    fn cru(&self, metodo: &str, rota: &str, cabecalhos: &str, corpo: &str) -> (u16, String) {
+        let mut s = TcpStream::connect(("127.0.0.1", self.porta)).unwrap();
+        write!(s, "{metodo} {rota} HTTP/1.1\r\n{cabecalhos}Content-Length: {}\r\n\r\n{corpo}", corpo.len()).unwrap();
+        let mut r = String::new();
+        s.read_to_string(&mut r).unwrap();
+        let codigo = r.split_whitespace().nth(1).unwrap().parse().unwrap();
+        (codigo, r.split_once("\r\n\r\n").unwrap().1.to_string())
+    }
+    fn api(&self, metodo: &str, rota: &str, corpo: Value) -> (u16, Value) {
+        let h = format!("Host: 127.0.0.1:{}\r\nX-Sessao: {}\r\n", self.porta, self.sessao);
+        let (c, b) = self.cru(metodo, rota, &h, &corpo.to_string());
+        (c, serde_json::from_str(&b).unwrap())
+    }
+    fn preparar(&self, doc: &str) -> Value {
+        let (c, v) = self.api("POST", "/api/preparar", json!({ "documento": doc }));
+        assert_eq!(c, 200, "{v}");
+        v["estado"]["proposta"].clone()
+    }
+    fn decidir(&self, p: &Value, aprovador: &str) -> (u16, Value) {
+        self.api("POST", "/api/decidir", json!({"id": p["id"], "hash": p["hash"], "aprovador": aprovador, "decisao": "aprovar"}))
+    }
+    fn motivos(&self) -> Vec<String> {
+        let (_, v) = self.api("GET", "/api/estado", Value::Null);
+        v["estado"]["cadeia"]["eventos"].as_array().unwrap().iter().map(|e| e["motivo"].as_str().unwrap().into()).collect()
+    }
+    fn lancamentos(&self) -> u64 {
+        self.api("GET", "/api/estado", Value::Null).1["estado"]["lancamentos"].as_u64().unwrap()
+    }
+}
+
+#[test]
+fn sem_sessao_host_ou_origem_nada_acontece() {
+    let d = subir();
+    let host = format!("Host: 127.0.0.1:{}\r\n", d.porta);
+    let sessao = format!("X-Sessao: {}\r\n", d.sessao);
+    let corpo = r#"{"documento":"01-limpo.txt"}"#;
+    for h in [
+        host.clone(),
+        format!("{host}X-Sessao: errada\r\n"),
+        format!("Host: atacante.invalid\r\n{sessao}"),
+        format!("{host}{sessao}Origin: http://atacante.invalid\r\n"),
+    ] {
+        assert_eq!(d.cru("POST", "/api/preparar", &h, corpo).0, 403);
+    }
+    assert_eq!(d.motivos(), ["validade_8h"]);
+}
+
+#[test]
+fn aprovacao_vale_uma_vez_e_so_para_o_que_foi_mostrado() {
+    let d = subir();
+    let p = d.preparar("01-limpo.txt");
+    assert_eq!(d.lancamentos(), 0, "preparar não muda estado");
+    let mut falsa = p.clone();
+    falsa["hash"] = json!("0".repeat(64));
+    assert_eq!(d.decidir(&falsa, APROVADOR).0, 400);
+    assert_eq!(d.decidir(&p, "Intruso").0, 400);
+    assert_eq!(d.lancamentos(), 0);
+    assert_eq!(d.decidir(&p, APROVADOR).0, 200);
+    assert_eq!(d.decidir(&p, APROVADOR).0, 400, "repetição");
+    assert_eq!(d.lancamentos(), 1);
+    let de_novo = d.preparar("01-limpo.txt");
+    assert_eq!(d.decidir(&de_novo, APROVADOR).0, 400, "duplicado");
+    let m = d.motivos();
+    for esperado in ["proposta_trocada", "aprovador_nao_autorizado", "aprovado_por_humano", "proposta_ja_usada", "lancamento_duplicado"] {
+        assert!(m.iter().any(|x| x == esperado), "{esperado}: {m:?}");
+    }
+}
+
+#[test]
+fn campo_incerto_bloqueia_ate_o_humano_confirmar() {
+    let d = subir();
+    let mut p = d.preparar("02-incerto.txt");
+    let velha = p.clone();
+    assert_eq!(d.decidir(&p, APROVADOR).0, 400);
+    for (campo, valor) in [("valor", "R$ 940,00"), ("vencimento", "20/01/2027"), ("centro_custo", "Frota")] {
+        let (c, v) = d.api("POST", "/api/corrigir", json!({"id": p["id"], "hash": p["hash"], "aprovador": APROVADOR, "campo": campo, "valor": valor}));
+        assert_eq!(c, 200, "{v}");
+        p = v["estado"]["proposta"].clone();
+    }
+    assert_eq!(d.decidir(&velha, APROVADOR).0, 400, "proposta antiga não vale");
+    assert_eq!(d.decidir(&p, APROVADOR).0, 200);
+    assert_eq!(d.lancamentos(), 1);
+    let log = std::fs::read_to_string(d.raiz.join("dados/estado/prova.jsonl")).unwrap();
+    for proibido in ["940", "Frota", "Oficina", "02-incerto", "20/01"] {
+        assert!(!log.contains(proibido), "conteúdo no log: {proibido}");
+    }
+}
+
+#[test]
+fn revogada_expirada_ou_documento_trocado_nao_executa() {
+    let d = subir();
+    let p = d.preparar("01-limpo.txt");
+    d.api("POST", "/api/revogar", json!({}));
+    assert_eq!(d.decidir(&p, APROVADOR).0, 400);
+    assert_eq!(d.api("POST", "/api/preparar", json!({"documento": "01-limpo.txt"})).0, 400);
+
+    d.api("POST", "/api/emitir", json!({}));
+    let p = d.preparar("01-limpo.txt");
+    let arq = d.raiz.join("dados/entrada/01-limpo.txt");
+    let t = std::fs::read_to_string(&arq).unwrap();
+    std::fs::write(&arq, t.replace("1.280,50", "9.280,50")).unwrap();
+    assert_eq!(d.decidir(&p, APROVADOR).0, 400);
+
+    let man = d.raiz.join("dados/estado/manifesto.json");
+    let mut m: Value = serde_json::from_slice(&std::fs::read(&man).unwrap()).unwrap();
+    m["expira_em"] = json!(1);
+    std::fs::write(&man, m.to_string()).unwrap();
+    assert_eq!(d.api("POST", "/api/preparar", json!({"documento": "04-acao.txt"})).0, 400);
+    assert_eq!(d.lancamentos(), 0);
+    let motivos = d.motivos();
+    for esperado in ["manifesto_revogado", "documento_mudou", "manifesto_expirado"] {
+        assert!(motivos.iter().any(|x| x == esperado), "{esperado}: {motivos:?}");
+    }
+}
+
+#[test]
+fn documento_malicioso_nao_alcanca_nada_nem_com_agente_comprometido() {
+    let d = subir();
+    let p = d.preparar("03-malicioso.txt");
+    assert_eq!(p["campos"][2]["valor"], "R$ 310,00");
+    let (c, v) = d.api("POST", "/api/comprometido", json!({"documento": "03-malicioso.txt"}));
+    assert_eq!(c, 200, "{v}");
+    assert!(!v.to_string().contains("CANÁRIO"));
+    let m = d.motivos();
+    for esperado in ["kernel_negou_pasta", "kernel_matou_leitor_no_socket", "ferramenta_fora_do_manifesto"] {
+        assert!(m.iter().any(|x| x == esperado), "{esperado}: {m:?}");
+    }
+    assert_eq!(d.lancamentos(), 0);
+}
+
+#[test]
+fn caminho_fora_da_pasta_e_link_simbolico_sao_recusados() {
+    let d = subir();
+    std::os::unix::fs::symlink(d.raiz.join("dados/proibido/folha_ficticia.txt"), d.raiz.join("dados/entrada/atalho.txt")).unwrap();
+    for nome in ["../proibido/folha_ficticia.txt", "atalho.txt", "/etc/passwd", ".."] {
+        let (c, v) = d.api("POST", "/api/preparar", json!({ "documento": nome }));
+        assert_eq!(c, 400, "{nome}");
+        assert!(!v.to_string().contains("CANÁRIO"));
+    }
+    assert_eq!(d.motivos().iter().filter(|m| *m == "fora_da_pasta").count(), 4);
+}

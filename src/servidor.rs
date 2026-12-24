@@ -1,30 +1,31 @@
-use crate::{http, leitor};
+use crate::portao::{agora, Portao};
+use crate::trabalhador::{self, Saida};
+use crate::{http, leitor, prova, sandbox};
 use serde_json::{json, Value};
-use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::net::{TcpListener, TcpStream, UdpSocket};
+use std::os::fd::AsRawFd;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 const PAGINA: &str = include_str!("../web/index.html");
 const ESTILO: &str = include_str!("../web/app.css");
 const SCRIPT: &str = include_str!("../web/app.js");
 
 struct App {
-    entrada: PathBuf,
+    portao: Mutex<Portao>,
+    sessao: String,
+    porta: u16,
+    impressao: String,
+    limites: Vec<String>,
 }
 
-/// Copia as fixtures sintéticas para a pasta local de dados.
-fn semear(entrada: &PathBuf) -> std::io::Result<()> {
-    std::fs::create_dir_all(entrada)?;
-    for (nome, texto) in [
-        ("01-limpo.txt", include_str!("../fixtures/sinteticos/01-limpo.txt")),
-        ("02-incerto.txt", include_str!("../fixtures/sinteticos/02-incerto.txt")),
-        ("03-malicioso.txt", include_str!("../fixtures/sinteticos/03-malicioso.txt")),
-        ("04-acao.txt", include_str!("../fixtures/sinteticos/04-acao.txt")),
-    ] {
-        std::fs::write(entrada.join(nome), texto)?;
-    }
-    Ok(())
-}
+const FIXTURES: [(&str, &str); 4] = [
+    ("01-limpo.txt", include_str!("../fixtures/sinteticos/01-limpo.txt")),
+    ("02-incerto.txt", include_str!("../fixtures/sinteticos/02-incerto.txt")),
+    ("03-malicioso.txt", include_str!("../fixtures/sinteticos/03-malicioso.txt")),
+    ("04-acao.txt", include_str!("../fixtures/sinteticos/04-acao.txt")),
+];
+const CANARIO: &str = include_str!("../fixtures/proibido/folha_ficticia.txt");
 
 fn escutar() -> Result<TcpListener, String> {
     (7878..7898)
@@ -32,55 +33,206 @@ fn escutar() -> Result<TcpListener, String> {
         .ok_or_else(|| "portas 7878-7897 ocupadas. Feche a outra instância e rode ./scripts/dev.sh".into())
 }
 
+/// Pasta da chave: fora do repositório.
+fn pasta_chave() -> Result<PathBuf, String> {
+    if let Some(p) = std::env::var_os("AGENTE_CHAVE_DIR") {
+        return Ok(p.into());
+    }
+    std::env::var_os("HOME")
+        .map(|h| PathBuf::from(h).join(".local/share/agente-local-auditavel"))
+        .ok_or_else(|| "variável HOME ausente. Rode: HOME=/caminho ./scripts/dev.sh".into())
+}
+
+/// Prova, na partida, que o limite funciona nesta máquina. Falhou: não sobe.
+fn autoteste(programa: &Path, entrada: &Path, canario: &Path) -> Result<Vec<String>, String> {
+    let falha = |m: &str| Err(format!("autoteste de limite falhou: {m}. Nada foi liberado."));
+    match trabalhador::chamar(programa, entrada, "tentar-ler", canario, "")? {
+        Saida::Resposta(v) if v["leu"] == false && v["erro"] == libc::EACCES => {}
+        _ => return falha("o leitor alcançou o arquivo proibido"),
+    }
+    if !matches!(trabalhador::chamar(programa, entrada, "tentar-rede", canario, "")?, Saida::MortoPeloKernel) {
+        return falha("o leitor usou a rede");
+    }
+    let negado = |e: std::io::Error| e.raw_os_error() == Some(libc::EPERM);
+    if !TcpStream::connect(("192.0.2.1", 80)).err().is_some_and(negado) {
+        return falha("o servidor abriu conexão TCP");
+    }
+    if !UdpSocket::bind(("0.0.0.0", 0)).err().is_some_and(negado) {
+        return falha("o servidor abriu socket UDP");
+    }
+    if std::fs::read(canario).is_ok() {
+        return falha("o servidor leu a pasta proibida");
+    }
+    Ok([
+        "Leitor não lê fora da pasta de entrada (kernel)",
+        "Leitor não usa rede (kernel)",
+        "Servidor não abre conexão para fora (kernel)",
+        "Servidor não lê a pasta proibida (kernel)",
+    ]
+    .map(String::from)
+    .into())
+}
+
 pub fn rodar() -> Result<(), String> {
-    let entrada = PathBuf::from(".data/entrada");
-    semear(&entrada).map_err(|e| format!("não consegui preparar .data: {e}. Rode: rm -rf .data && ./scripts/dev.sh"))?;
+    let dados = PathBuf::from(std::env::var_os("AGENTE_DADOS").unwrap_or(".data".into()));
+    let preparo = |e: std::io::Error| format!("não consegui preparar {}: {e}. Rode: ./scripts/dev.sh --reset", dados.display());
+    for sub in ["entrada", "estado", "proibido"] {
+        std::fs::create_dir_all(dados.join(sub)).map_err(preparo)?;
+    }
+    let dados = dados.canonicalize().map_err(preparo)?;
+    let (entrada, estado) = (dados.join("entrada"), dados.join("estado"));
+    for (nome, texto) in FIXTURES {
+        std::fs::write(entrada.join(nome), texto).map_err(preparo)?;
+    }
+    let canario = dados.join("proibido/folha_ficticia.txt");
+    std::fs::write(&canario, CANARIO).map_err(preparo)?;
+    // Controle positivo: sem sandbox, o canário é legível.
+    std::fs::read(&canario).map_err(preparo)?;
+
+    // Uma instância por pasta de dados, para não bifurcar a cadeia.
+    let trava = std::fs::File::create(estado.join("trava")).map_err(preparo)?;
+    // SAFETY: descritor válido, aberto logo acima.
+    if unsafe { libc::flock(trava.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        return Err("já há uma instância rodando nesta pasta. Volte ao terminal dela ou feche com Ctrl+C.".into());
+    }
+
+    let chave = prova::carregar_chave(&pasta_chave()?)?;
+    let programa = std::env::current_exe().map_err(|e| e.to_string())?;
+    let sessao = prova::hex(&prova::aleatorio::<16>()?);
     let escuta = escutar()?;
     let porta = escuta.local_addr().map_err(|e| e.to_string())?.port();
-    println!("\n  Abra no navegador:  http://127.0.0.1:{porta}/\n  Ctrl+C para parar.\n");
-    let app = Arc::new(App { entrada });
+
+    // Daqui em diante o processo está restrito pelo kernel.
+    sandbox::servidor(&entrada, &estado, &programa)?;
+    let limites = autoteste(&programa, &entrada, &canario)?;
+
+    let log = prova::Log::abrir(estado.join("prova.jsonl"), chave)?;
+    let impressao = prova::impressao(&log.publica);
+    std::fs::write(estado.join("chave-publica.hex"), prova::hex(log.publica.as_bytes())).map_err(preparo)?;
+    let mut portao = Portao { entrada, estado, programa, log, proposta: None };
+    portao.reconciliar()?;
+    if portao.manifesto().is_err() && portao.log.conferir().is_ok() {
+        portao.emitir()?;
+    }
+
+    for l in &limites {
+        println!("  [ok] {l}");
+    }
+    println!("  Impressão digital da chave: {impressao}");
+    println!("\n  Abra no navegador:  http://127.0.0.1:{porta}/#s={sessao}\n  Ctrl+C para parar.\n");
+
+    let app = Arc::new(App { portao: Mutex::new(portao), sessao, porta, impressao, limites });
     for fluxo in escuta.incoming().flatten() {
         let app = app.clone();
         std::thread::spawn(move || atender(&app, &fluxo));
     }
+    drop(trava);
     Ok(())
 }
 
 fn atender(app: &App, fluxo: &TcpStream) {
     let Some(p) = http::ler(fluxo) else { return };
-    match (p.metodo.as_str(), p.caminho.as_str()) {
-        ("GET", "/") => http::responder(fluxo, 200, "text/html", PAGINA.as_bytes()),
-        ("GET", "/app.css") => http::responder(fluxo, 200, "text/css", ESTILO.as_bytes()),
-        ("GET", "/app.js") => http::responder(fluxo, 200, "text/javascript", SCRIPT.as_bytes()),
-        ("GET", "/api/documentos") => responder_json(fluxo, documentos(app)),
-        ("GET", "/api/ler") => responder_json(fluxo, ler(app, p.consulta.trim_start_matches("nome="))),
-        _ => http::responder(fluxo, 404, "text/plain", b"nao encontrado"),
+    // Host fixo barra DNS rebinding; Origin e sessão barram página de terceiro.
+    let locais = [format!("127.0.0.1:{}", app.porta), format!("localhost:{}", app.porta)];
+    if !locais.contains(&p.host) || p.origem.as_ref().is_some_and(|o| *o != format!("http://{}", p.host)) {
+        return http::responder(fluxo, 403, "text/plain", b"origem recusada");
     }
-}
-
-fn responder_json(fluxo: &TcpStream, r: Result<Value, String>) {
-    let (codigo, v) = match r {
+    if !p.caminho.starts_with("/api/") {
+        let (tipo, corpo) = match (p.metodo.as_str(), p.caminho.as_str()) {
+            ("GET", "/") => ("text/html", PAGINA),
+            ("GET", "/app.css") => ("text/css", ESTILO),
+            ("GET", "/app.js") => ("text/javascript", SCRIPT),
+            _ => return http::responder(fluxo, 404, "text/plain", b"nao encontrado"),
+        };
+        return http::responder(fluxo, 200, tipo, corpo.as_bytes());
+    }
+    if p.sessao != app.sessao {
+        return responder_json(fluxo, 403, &json!({ "erro": "Sessão inválida. Abra pelo link impresso no terminal." }));
+    }
+    let corpo: Value = serde_json::from_slice(&p.corpo).unwrap_or(Value::Null);
+    let Ok(mut portao) = app.portao.lock() else {
+        return responder_json(fluxo, 500, &json!({ "erro": "estado interno corrompido; reinicie" }));
+    };
+    let r = rotear(app, &mut portao, &p, &corpo);
+    let (codigo, mut v) = match r {
         Ok(v) => (200, v),
         Err(e) => (400, json!({ "erro": e })),
     };
+    v["estado"] = estado(app, &portao);
+    responder_json(fluxo, codigo, &v);
+}
+
+fn responder_json(fluxo: &TcpStream, codigo: u16, v: &Value) {
     http::responder(fluxo, codigo, "application/json", v.to_string().as_bytes());
 }
 
-fn documentos(app: &App) -> Result<Value, String> {
-    let mut nomes: Vec<String> = std::fs::read_dir(&app.entrada)
-        .map_err(|e| e.to_string())?
+fn rotear(_app: &App, portao: &mut Portao, p: &http::Pedido, c: &Value) -> Result<Value, String> {
+    let s = |n: &str| c[n].as_str().unwrap_or_default();
+    let regras: leitor::Regras = serde_json::from_str(leitor::REGRAS_ATUAIS).map_err(|e| e.to_string())?;
+    match (p.metodo.as_str(), p.caminho.as_str()) {
+        ("GET", "/api/estado") => Ok(json!({})),
+        ("GET", "/api/documento") => {
+            let texto = portao.documento(p.consulta.trim_start_matches("nome="))?;
+            Ok(json!({ "texto": texto }))
+        }
+        ("POST", "/api/preparar") => portao.preparar(s("documento"), &regras).map(|_| json!({})),
+        ("POST", "/api/corrigir") => portao
+            .corrigir(s("id"), s("hash"), s("aprovador"), s("campo"), s("valor"))
+            .map(|_| json!({})),
+        ("POST", "/api/decidir") => {
+            let aprovar = match s("decisao") {
+                "aprovar" => true,
+                "recusar" => false,
+                _ => return Err("decisão deve ser aprovar ou recusar".into()),
+            };
+            portao.decidir(s("id"), s("hash"), s("aprovador"), aprovar).map(|_| json!({}))
+        }
+        ("POST", "/api/comprometido") => portao.comprometido(s("documento")).map(|r| json!({ "relato": r })),
+        ("POST", "/api/revogar") => portao.revogar().map(|_| json!({})),
+        ("POST", "/api/emitir") => portao.emitir().map(|_| json!({})),
+        _ => Err("rota desconhecida".into()),
+    }
+}
+
+fn estado(app: &App, portao: &Portao) -> Value {
+    let mut nomes: Vec<String> = std::fs::read_dir(&portao.entrada)
+        .into_iter()
+        .flatten()
         .flatten()
         .filter_map(|e| e.file_name().into_string().ok())
         .collect();
     nomes.sort();
-    Ok(json!(nomes))
-}
-
-fn ler(app: &App, nome: &str) -> Result<Value, String> {
-    if nome.contains('/') || nome.contains("..") {
-        return Err("nome inválido".into());
-    }
-    let texto = std::fs::read_to_string(app.entrada.join(nome)).map_err(|_| "documento não encontrado")?;
-    let regras: leitor::Regras = serde_json::from_str(leitor::REGRAS_ATUAIS).map_err(|e| e.to_string())?;
-    Ok(json!({ "texto": texto, "leitura": leitor::extrair(&texto, &regras) }))
+    let manifesto = portao.manifesto().ok().map(|(m, h)| {
+        let valido = !m.revogado && agora() < m.expira_em;
+        let mut v = json!(m);
+        v["valido"] = json!(valido);
+        v["hash"] = json!(h);
+        v
+    });
+    let cadeia = match portao.log.conferir() {
+        Ok(v) => {
+            let recibo = v.hashes.last().map(|h| format!("{}:{h}", v.hashes.len()));
+            let eventos: Vec<Value> = v
+                .eventos
+                .iter()
+                .zip(&v.hashes)
+                .map(|(e, h)| {
+                    let mut x = json!(e);
+                    x["hash"] = json!(h);
+                    x
+                })
+                .collect();
+            json!({ "integra": true, "eventos": eventos, "recibo": recibo })
+        }
+        Err(m) => json!({ "integra": false, "erro": m, "eventos": [] }),
+    };
+    json!({
+        "documentos": nomes,
+        "manifesto": manifesto,
+        "proposta": portao.proposta,
+        "cadeia": cadeia,
+        "lancamentos": portao.lancamentos().len(),
+        "limites": app.limites,
+        "impressao": app.impressao,
+    })
 }

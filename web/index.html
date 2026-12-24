@@ -1,14 +1,82 @@
 <!doctype html>
 <html lang="pt-BR">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cofre de papel</title>
+<title>Cofre de papel — agente local auditável</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/app.css">
-<main>
-  <h1>Cofre de papel</h1>
-  <select id="docs" aria-label="Documento"></select>
-  <pre id="texto"></pre>
-  <dl id="campos"></dl>
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <span class="selo" aria-hidden="true">✦</span>
+    <div>
+      <h1>Cofre de papel</h1>
+      <p>Agente local. Só dados sintéticos.</p>
+    </div>
+  </div>
+  <nav aria-label="Telas">
+    <button type="button" id="aba-mesa" aria-pressed="true">Mesa</button>
+    <button type="button" id="aba-auditoria" aria-pressed="false">Auditoria</button>
+    <button type="button" id="ver-guia" class="cobre">Ver como funciona</button>
+  </nav>
+</header>
+
+<section class="regras" id="regras" aria-label="O que o agente pode e não pode fazer">
+  <div class="pode"><h2>✔ Pode</h2><p>Ler <b>uma pasta</b> · preparar um lançamento · registrar <b>só com seu OK</b></p></div>
+  <div class="naopode"><h2>✖ Não pode</h2><p>Pagar · enviar · apagar · sair da pasta · usar a internet</p></div>
+</section>
+
+<p id="aviso" role="status" aria-live="polite" hidden></p>
+
+<main id="mesa">
+  <section class="coluna" id="col-documento" aria-labelledby="t-doc">
+    <h2 id="t-doc"><span class="passo">1</span> Documento</h2>
+    <div class="abas" id="docs" role="group" aria-label="Escolher documento"></div>
+    <ol class="folha" id="texto"></ol>
+  </section>
+
+  <section class="coluna portao" id="col-portao" aria-labelledby="t-portao">
+    <h2 id="t-portao"><span class="passo">2</span> Portão de permissão</h2>
+    <div id="manifesto"></div>
+    <div id="proposta"></div>
+    <div id="decisao"></div>
+    <details id="ataque">
+      <summary>Testar o limite</summary>
+      <p><b>Simulação:</b> o agente foi enganado e tenta obedecer o documento. O kernel precisa barrar.</p>
+      <button type="button" id="comprometido" class="vermelho">Simular agente comprometido</button>
+      <ul id="relato"></ul>
+      <ul id="limites"></ul>
+    </details>
+  </section>
+
+  <section class="coluna" id="col-cadeia" aria-labelledby="t-cadeia">
+    <h2 id="t-cadeia"><span class="passo">3</span> Cadeia de prova</h2>
+    <div id="resumo-cadeia"></div>
+    <ol class="cadeia" id="cadeia"></ol>
+  </section>
 </main>
+
+<main id="auditoria" hidden>
+  <section class="coluna" aria-labelledby="t-aud">
+    <h2 id="t-aud">Auditoria</h2>
+    <div id="aud-estado"></div>
+    <div id="aud-extra"></div>
+    <ol class="registros" id="aud-lista"></ol>
+  </section>
+</main>
+
+<div id="guia" role="dialog" aria-modal="false" aria-labelledby="guia-titulo" hidden>
+  <p class="guia-conta" id="guia-conta"></p>
+  <h2 id="guia-titulo"></h2>
+  <p id="guia-texto"></p>
+  <div class="botoes">
+    <button type="button" id="guia-fechar">Fechar</button>
+    <button type="button" id="guia-voltar">Voltar</button>
+    <button type="button" id="guia-avancar" class="cobre">Próximo</button>
+  </div>
+</div>
 <script src="/app.js"></script>
+</body>
 </html>
