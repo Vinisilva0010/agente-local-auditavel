@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Vault — auditable local agent</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="seal" aria-hidden="true">✦</span>
+    <div>
+      <h1>Paper Vault</h1>
+      <p>Local agent. Synthetic data only.</p>
+    </div>
+  </div>
+  <nav aria-label="Screens">
+    <button type="button" id="tab-desk" aria-pressed="true">Desk</button>
+    <button type="button" id="tab-audit" aria-pressed="false">Audit</button>
+    <button type="button" id="show-guide" class="copper">See how it works</button>
+  </nav>
+</header>
+
+<section class="limits" id="limits" aria-label="What the agent can and cannot do">
+  <div class="can"><h2>✔ Can</h2><p>Read <b>one folder</b> · prepare an entry · record it <b>only with your OK</b></p></div>
+  <div class="cannot"><h2>✖ Cannot</h2><p>Pay · send · delete · leave the folder · use the internet</p></div>
+</section>
+
+<p id="notice" role="alert" tabindex="-1" hidden></p>
+
+<main id="desk">
+  <section class="column" id="col-document" aria-labelledby="t-doc">
+    <h2 id="t-doc"><span class="step">1</span> Document</h2>
+    <div class="tabs" id="docs" role="group" aria-label="Choose a document"></div>
+    <ol class="sheet" id="text"></ol>
+  </section>
+
+  <section class="column gate" id="col-gate" aria-labelledby="t-gate">
+    <h2 id="t-gate"><span class="step">2</span> Permission gate</h2>
+    <div id="manifest"></div>
+    <div id="proposal"></div>
+    <div id="decision"></div>
+    <details id="attack">
+      <summary>Test the limit</summary>
+      <p><b>Simulation:</b> assumes the reader was fooled and tries to read outside the folder, open the network, and use forbidden tools. It goes on the chain marked as a simulation.</p>
+      <button type="button" id="compromised" class="red">Simulate compromised agent</button>
+      <ul id="report"></ul>
+      <ul id="checks"></ul>
+    </details>
+  </section>
+
+  <section class="column" id="col-chain" aria-labelledby="t-chain">
+    <h2 id="t-chain"><span class="step">3</span> Proof chain</h2>
+    <div id="chain-summary"></div>
+    <ol class="chain" id="chain"></ol>
+  </section>
+</main>
+
+<main id="audit" hidden>
+  <section class="column" aria-labelledby="t-audit">
+    <h2 id="t-audit">Audit</h2>
+    <div id="audit-status"></div>
+    <div class="pair">
+      <div class="block">
+        <h3>Was the log touched?</h3>
+        <p>Changes one word in a copy and runs verification.</p>
+        <button type="button" id="tamper" class="red">Tamper with a copy</button>
+        <p id="tamper-result" role="status"></p>
+      </div>
+      <form class="block" id="receipt-form">
+        <h3>Was the end cut off?</h3>
+        <label for="receipt">Paste a receipt you saved earlier</label>
+        <div class="buttons"><input id="receipt" required placeholder="N:hash"><button>Check</button></div>
+        <p id="receipt-result" role="status"></p>
+      </form>
+    </div>
+    <div class="block" id="evals">
+      <h3>Corrections become test cases</h3>
+      <p>The two rules below are fixed examples, tested against the starting cases and your corrections.</p>
+      <p id="evals-summary"></p>
+      <div class="buttons">
+        <button type="button" id="test-bad" class="red">Test relaxed rule</button>
+        <button type="button" id="test-good">Test rule with a new label</button>
+        <button type="button" id="promote" class="green" hidden>Approve and promote</button>
+      </div>
+      <p id="eval-result" role="status"></p>
+    </div>
+    <ol class="records" id="audit-list"></ol>
+  </section>
+</main>
+
+<div id="guide" role="dialog" aria-modal="false" aria-labelledby="guide-title" hidden>
+  <p class="guide-count" id="guide-count"></p>
+  <h2 id="guide-title"></h2>
+  <p id="guide-text"></p>
+  <div class="buttons">
+    <button type="button" id="guide-close">Close</button>
+    <button type="button" id="guide-back">Back</button>
+    <button type="button" id="guide-next" class="copper">Next</button>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

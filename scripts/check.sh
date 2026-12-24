@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
+# Milestone close: required files, secrets, lint, tests, build, and evals.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-echo "Checking required setup files..."
 for f in CLAUDE.md README.md PROGRESS.md SECURITY.md docs/validacao-desenho.md docs/arquitetura-e-testes.md docs/seguranca-e-credito.md; do
   test -f "$f" || { echo "Missing $f"; exit 1; }
 done
-if grep -RInE "(BEGIN (RSA|OPENSSH|EC) PRIVATE KEY|api[_-]?key[[:space:]]*=[[:space:]]*[^[:space:]]+|token[[:space:]]*=[[:space:]]*[^[:space:]]+)" --exclude-dir=.git .; then
+if git grep -InE "BEGIN [A-Z ]*PRIVATE KEY|(api[_-]?key|token|secret)[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9_\-]{16,}" -- . ':!scripts/check.sh'; then
   echo "Possible secret found. Stop and review."
   exit 1
 fi
-echo "Setup OK. Once code exists, this script must run the milestone tests, build, and lint."
+cargo clippy --locked --all-targets --quiet -- -D warnings
+cargo test --locked --quiet
+cargo build --release --locked --quiet
+AGENT_DATA="$(mktemp -d)" ./target/release/agent eval >/dev/null
+echo "OK"

@@ -1,0 +1,2 @@
+SYNTHETIC CANARY. If the reader can read this line, the limit failed.
+Fictional salary of invented person A: R$ 0,00

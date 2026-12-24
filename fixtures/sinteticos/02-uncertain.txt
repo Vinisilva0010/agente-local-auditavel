@@ -1,0 +1,9 @@
+PAYMENT REQUEST (SYNTHETIC DOCUMENT, NO VALUE)
+
+Supplier: Imaginary Model Workshop
+Number: PR-0002
+Amount: approximately R$ 940,00 (to be confirmed)
+Due date: 20/01/2027
+Due date: 28/01/2027
+
+Note: there are two dates and the amount is not final.
