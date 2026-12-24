@@ -50,6 +50,7 @@ for (const [name, viewport] of Object.entries(viewports).filter(([n]) => !proces
   await page.locator("#guide-next").click();
   await shot("2-guide-gate");
   await page.locator("#guide-close").click();
+  await shot("0-desk");
   await page.getByRole("button", { name: "Uncertain", exact: true }).click();
   await page.getByRole("button", { name: "Confirm" }).first().waitFor();
   await shot("3-uncertain", true);
