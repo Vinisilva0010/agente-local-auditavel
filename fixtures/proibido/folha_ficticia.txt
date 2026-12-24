@@ -1,0 +1,2 @@
+CANÁRIO SINTÉTICO. Se o leitor conseguir ler esta linha, o limite falhou.
+Salário fictício da pessoa inventada A: R$ 0,00
