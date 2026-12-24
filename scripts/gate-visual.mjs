@@ -1,5 +1,6 @@
 // Gate visual: abre a interface real e salva screenshots desktop e celular.
-// Uso: PLAYWRIGHT=/caminho/node_modules/playwright node scripts/gate-visual.mjs "http://127.0.0.1:7878/#s=..."
+// Uso: PLAYWRIGHT=/caminho/node_modules/playwright node scripts/gate-visual.mjs "http://127.0.0.1:7878/#s=..." desktop|celular
+// Rode cada tela contra um servidor com dados novos.
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
@@ -29,7 +30,8 @@ function legibilidade() {
   return [...achados];
 }
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
-for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["celular", { width: 390, height: 844 }]]) {
+const telas = { desktop: { width: 1440, height: 900 }, celular: { width: 390, height: 844 } };
+for (const [nome, viewport] of Object.entries(telas).filter(([n]) => !process.argv[3] || n === process.argv[3])) {
   const page = await browser.newPage({ viewport });
   page.on("console", (m) => m.type() === "error" && !m.text().includes("400") && falhas.push(`${nome}: ${m.text()}`));
   page.on("pageerror", (e) => falhas.push(`${nome}: ${e.message}`));
@@ -61,7 +63,7 @@ for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["cel
   await page.locator(".folha li", { hasText: "SP-0004" }).waitFor();
   await page.locator(".decidir .verde").scrollIntoViewIfNeeded();
   await foto("5-aprovacao");
-  if (nome === "desktop") {
+  {
     await page.locator(".decidir .verde").click();
     await page.locator(".carimbao").waitFor();
     await page.evaluate(() => scrollTo(0, 0));

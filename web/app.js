@@ -39,6 +39,7 @@ async function api(caminho, corpo) {
   return { ok: r.ok, v };
 }
 
+const APROVADOR = "Marina Exemplo (fictícia)";
 const curto = (h) => (h ? h.slice(0, 10) + "…" : "—");
 const hora = (s) => new Date(s * 1000).toLocaleTimeString("pt-BR");
 const NOMES = {
@@ -49,10 +50,11 @@ const TITULOS = {
   manifesto_emitido: "Permissão emitida", manifesto_revogado: "Permissão revogada",
   leitura: "Documento lido", proposta: "Lançamento preparado", recusa: "Recusado",
   correcao: "Humano confirmou campo", intencao: "Humano aprovou", resultado: "Ação executada",
-  recusa_humana: "Humano recusou", regra_promovida: "Regra nova promovida", tentativa_bloqueada: "Ataque barrado",
+  recusa_humana: "Humano recusou", regra_promovida: "Regra nova promovida", tentativa_bloqueada: "Tentativa barrada",
 };
 const carimboDe = (e) =>
-  e.decisao === "negado" ? ["nao", "Bloqueado"]
+  e.simulado ? ["espera", "Simulação barrada"]
+  : e.decisao === "negado" ? ["nao", "Bloqueado"]
   : e.tipo === "proposta" ? ["espera", "Aguarda humano"]
   : e.tipo === "intencao" ? ["ok", "Aprovado"]
   : e.resultado === "nao_efetivado" ? ["nao", "Falhou"]
@@ -65,9 +67,10 @@ async function abrir(nome, preparar) {
   texto = "";
   avisar("");
   $("relato").replaceChildren();
-  if (preparar) await api("/api/preparar", { documento: nome });
+  const liberado = estado.manifesto?.valido && estado.cadeia.integra;
+  if (preparar && liberado) await api("/api/preparar", { documento: nome });
   if (proposta()) texto = proposta().texto;
-  else {
+  else if (liberado) {
     const r = await api("/api/documento?nome=" + encodeURIComponent(nome));
     if (r.ok) texto = r.v.texto;
   }
@@ -76,12 +79,12 @@ async function abrir(nome, preparar) {
 
 function desenharDocumento() {
   $("docs").replaceChildren(...estado.documentos.map((n) => {
-    const b = el("button", { type: "button", textContent: NOMES[n] || n, onclick: () => abrir(n, true) });
+    const b = el("button", { type: "button", textContent: NOMES[n] || n, onclick: () => abrir(n, proposta()?.documento !== n && estado.proposta?.documento !== n) });
     b.setAttribute("aria-pressed", String(n === doc));
     return b;
   }));
   const p = proposta();
-  const fontes = new Set(p ? p.campos.map((c) => c.linha) : []);
+  const fontes = new Set(p ? p.campos.flatMap((c) => [c.linha, ...c.alternativas]) : []);
   const suspeitas = new Set(p ? p.instrucoes.map((i) => i.linha) : []);
   $("texto").replaceChildren(...texto.replace(/\n$/, "").split("\n").map((l, i) =>
     el("li", { textContent: l, className: suspeitas.has(i + 1) ? "suspeita" : fontes.has(i + 1) ? "fonte" : "" })));
@@ -93,6 +96,11 @@ async function corrigir(p, campo, valor, aprovador) {
   desenhar();
 }
 
+function registro(p) {
+  const l = estado.lancamentos.find((x) => x.proposta_id === p.id);
+  return l && el("p", {}, el("code", { textContent: `${estado.pasta_estado}/lancamentos.jsonl: ${l.fornecedor} · ${l.numero} · ${l.valor} · ${l.vencimento}` }));
+}
+
 function desenharPortao() {
   const m = estado.manifesto;
   const acao = m && !m.valido ? "emitir" : "revogar";
@@ -102,22 +110,26 @@ function desenharPortao() {
     el("button", {
       type: "button", className: acao === "revogar" ? "vermelho" : "cobre",
       textContent: acao === "revogar" ? "Revogar" : "Emitir nova (8 h)",
-      onclick: async () => { avisar(""); await api("/api/" + acao, {}); desenhar(); },
+      onclick: async () => { avisar(""); await api("/api/" + acao, { aprovador: APROVADOR }); if (acao === "emitir") await abrir(doc, true); else desenhar(); },
     })));
 
+  $("decisao").classList.remove("preso");
   const p = proposta();
   const quem = (m && m.aprovadores[0]) || "";
   if (!p) {
-    $("proposta").replaceChildren(el("button", {
-      type: "button", className: "cobre", textContent: "Preparar lançamento", onclick: () => abrir(doc, true),
-    }));
+    $("proposta").replaceChildren(m && m.valido && estado.cadeia.integra
+      ? el("button", { type: "button", className: "cobre", textContent: "Preparar lançamento", onclick: () => abrir(doc, true) })
+      : el("p", { textContent: !estado.cadeia.integra
+          ? "Nada é lido nem executado: a cadeia de prova está quebrada."
+          : "Nada é lido sem permissão. Clique em “Emitir nova (8 h)” acima para continuar." }));
     $("decisao").replaceChildren();
     return;
   }
   const pendente = p.status === "pendente";
   $("proposta").replaceChildren(el("ul", { className: "campos" }, ...p.campos.map((c) => {
     const certo = c.estado === "certo";
-    const entrada = el("input", { value: c.valor });
+    // Valor duvidoso não vem preenchido: a pessoa lê o documento e digita.
+    const entrada = el("input", { value: certo ? c.valor : "", required: true, placeholder: "digite o valor certo" });
     entrada.setAttribute("aria-label", "Valor de " + c.titulo);
     const form = el("form", { className: "corrigir", hidden: certo || !pendente }, entrada,
       el("button", { textContent: "Confirmar" }));
@@ -138,11 +150,18 @@ function desenharPortao() {
   if (!pendente) {
     const [c, t] = p.status === "aprovada" ? ["ok", "Aprovado"] : p.status === "recusada" ? ["nao", "Recusado"] : ["nao", "Invalidada"];
     $("decisao").replaceChildren(el("div", { className: "decidir carimbao" }, carimbo([c, t]),
-      el("p", { textContent: p.status === "aprovada" ? "Lançamento gravado em arquivo local. Nada foi pago nem enviado." : "Nada foi gravado." }),
+      el("p", { textContent: p.status === "aprovada" ? "Gravado em arquivo local. Nada foi pago nem enviado." : "Nada foi gravado." }),
+      p.status === "aprovada" ? registro(p) : null,
       el("button", { type: "button", textContent: "Preparar de novo", onclick: () => abrir(doc, true) })));
     return;
   }
+  if (estado.ja_lancado) {
+    $("decisao").replaceChildren(el("div", { className: "decidir carimbao" }, carimbo(["ok", "Já lançado"]),
+      el("p", { textContent: "Esse fornecedor e número já estão registrados. Nada a aprovar." })));
+    return;
+  }
   const faltam = p.campos.filter((c) => c.estado !== "certo").length;
+  $("decisao").classList.toggle("preso", faltam === 0);
   const sel = el("select", {}, ...(m ? m.aprovadores : []).map((a) => new Option(a)));
   const decidir = async (decisao) => {
     avisar("");
@@ -162,6 +181,8 @@ function desenharPortao() {
 
 function desenharCadeia() {
   const c = estado.cadeia;
+  const quebra = !c.integra ? `Cadeia de prova inválida (${c.erro}). Nada será executado. Guarde a pasta .data como evidência.` : estado.lancamentos_erro;
+  if (quebra) avisar(quebra);
   $("resumo-cadeia").replaceChildren(el("p", { className: "integridade" },
     el("span", { className: "grande", textContent: c.eventos.length }),
     "registros assinados",
@@ -183,14 +204,14 @@ function desenharAuditoria() {
       carimbo(c.integra ? ["ok", "Cadeia íntegra"] : ["nao", "Cadeia quebrada"])),
     el("p", {}, "Impressão digital da chave (anote fora desta máquina): ", el("code", { textContent: estado.impressao })),
     el("p", {}, "Recibo atual (guarde fora; detecta corte do log): ", el("code", { textContent: c.recibo || "—" })),
-    el("p", {}, "Verificar sem confiar no produto: ", el("code", { textContent: `python3 scripts/verificar.py .data/estado/prova.jsonl --chave .data/estado/chave-publica.hex --impressao ${estado.impressao}` }))));
+    el("p", {}, "Verificar sem confiar no produto: ", el("code", { textContent: `python3 ${estado.verificador} ${estado.pasta_estado}/prova.jsonl --chave ${estado.pasta_estado}/chave-publica.hex --impressao ${estado.impressao} --lancamentos ${estado.pasta_estado}/lancamentos.jsonl` }))));
   const ev = estado.evals;
   $("evals-resumo").textContent = ev
     ? `Regra em uso: versão ${ev.versao}. ${ev.casos} casos. Acertou sozinho: ${ev.acertos}. Pediu uma pessoa: ${ev.casos - ev.acertos - ev.falso_ok}. Falso OK: ${ev.falso_ok}. Falso alerta: ${ev.falso_alerta}.`
     : "Não consegui ler os casos de eval.";
   $("aud-lista").replaceChildren(...c.eventos.map((e) => el("li", { className: "bloco" },
     el("h3", { textContent: `${e.seq}. ${TITULOS[e.tipo] || e.tipo}` }),
-    el("dl", {}, ...["hora", "decisao", "ferramenta", "motivo", "origem", "aprovador", "resultado", "doc", "proposta", "manifesto", "anterior", "hash"]
+    el("dl", {}, ...["hora", "decisao", "simulado", "ferramenta", "motivo", "origem", "aprovador", "resultado", "lancamento", "doc", "proposta", "manifesto", "anterior", "hash"]
       .filter((k) => e[k])
       .flatMap((k) => [el("dt", { textContent: k }), el("dd", {}, el("code", { textContent: k === "hora" ? new Date(e.hora * 1000).toLocaleString("pt-BR") : e[k] }))])))));
 }

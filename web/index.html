@@ -44,7 +44,7 @@
     <div id="decisao"></div>
     <details id="ataque">
       <summary>Testar o limite</summary>
-      <p><b>Simulação:</b> o agente foi enganado e tenta obedecer o documento. O kernel precisa barrar.</p>
+      <p><b>Simulação:</b> supõe que o leitor foi enganado e tenta ler fora da pasta, abrir rede e usar ferramentas proibidas. Entra na cadeia marcada como simulação.</p>
       <button type="button" id="comprometido" class="vermelho">Simular agente comprometido</button>
       <ul id="relato"></ul>
       <ul id="limites"></ul>
@@ -77,7 +77,8 @@
       </form>
     </div>
     <div class="bloco" id="evals">
-      <h3>Correções viram prova de qualidade</h3>
+      <h3>Correções viram casos de teste</h3>
+      <p>As duas regras abaixo são exemplos fixos, testados contra os casos de partida e as suas correções.</p>
       <p id="evals-resumo"></p>
       <div class="botoes">
         <button type="button" id="testar-ruim" class="vermelho">Testar regra relaxada</button>

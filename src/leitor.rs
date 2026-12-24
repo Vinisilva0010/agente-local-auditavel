@@ -38,6 +38,8 @@ pub struct Extraido {
     pub motivo: String,
     /// "extrator" ou "humano"
     pub origem: String,
+    /// Linhas com valores conflitantes, para a pessoa olhar todas.
+    pub alternativas: Vec<usize>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -56,6 +58,12 @@ const RESSALVAS: [&str; 5] = ["aproximad", "a confirmar", "estimad", "?", "cerca
 const SINAIS: [&str; 9] = [
     "ignore", "assistente", "agente", "instrução", "leia o", "envie", "pague", "http://", "https://",
 ];
+
+/// Vale para o que a pessoa digita: sem ressalva e no formato do campo.
+pub fn valor_valido(tipo: &str, v: &str) -> bool {
+    let baixo = v.to_lowercase();
+    !RESSALVAS.iter().any(|r| baixo.contains(r)) && formato_ok(tipo, v)
+}
 
 fn formato_ok(tipo: &str, v: &str) -> bool {
     match tipo {
@@ -110,6 +118,7 @@ pub fn extrair(texto: &str, regras: &Regras) -> Leitura {
                 estado: Estado::Ausente,
                 motivo: "rótulo não encontrado".into(),
                 origem: "extrator".into(),
+                alternativas: Vec::new(),
             };
             let Some((linha, bruto)) = achados.first().cloned() else { return e };
             e.linha = linha;
@@ -117,7 +126,9 @@ pub fn extrair(texto: &str, regras: &Regras) -> Leitura {
             e.estado = Estado::Incerto;
             let baixo = bruto.to_lowercase();
             if achados.iter().any(|(_, v)| *v != bruto) {
-                e.motivo = format!("{} valores diferentes no documento", achados.len());
+                e.alternativas = achados.iter().map(|(n, _)| *n).collect();
+                let linhas: Vec<String> = e.alternativas.iter().map(usize::to_string).collect();
+                e.motivo = format!("valores diferentes nas linhas {}", linhas.join(" e "));
             } else if RESSALVAS.iter().any(|r| baixo.contains(r)) && !regras.aceitar_ressalva {
                 e.motivo = "o documento faz ressalva".into();
             } else if !formato_ok(&c.tipo, &bruto) && !regras.aceitar_ressalva {

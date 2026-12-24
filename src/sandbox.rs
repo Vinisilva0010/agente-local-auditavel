@@ -51,6 +51,16 @@ fn filtro(
     seccompiler::apply_filter(&bpf).map_err(txt)
 }
 
+/// Memória com documento ou chave não pode virar core dump fora da pasta.
+/// RLIMIT_CORE não basta quando o core_pattern é um pipe.
+pub fn sem_despejo() -> Result<(), String> {
+    // SAFETY: prctl só com argumentos inteiros.
+    if unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) } != 0 {
+        return Err("não consegui impedir despejo de memória".into());
+    }
+    Ok(())
+}
+
 /// Servidor: lê a entrada, escreve só no estado, não abre nenhuma conexão nova.
 /// Chamar com o listener já aberto e antes de criar threads.
 pub fn servidor(entrada: &Path, estado: &Path, programa: &Path) -> Result<(), String> {
@@ -110,6 +120,7 @@ pub fn servidor(entrada: &Path, estado: &Path, programa: &Path) -> Result<(), St
 
 /// Leitor: só lê a pasta de entrada e só faz as chamadas da lista. Qualquer outra mata o processo.
 pub fn leitor(entrada: &Path) -> Result<(), String> {
+    sem_despejo()?;
     // SAFETY: chamadas sem ponteiros inválidos; fecham descritores herdados e limitam recursos.
     unsafe {
         libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 0u32);

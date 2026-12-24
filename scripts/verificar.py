@@ -28,6 +28,7 @@ def main():
     a.add_argument("--recibo", help="N:hash guardado antes; detecta corte do fim do log")
     a.add_argument("--documento", help="documento a conferir contra o compromisso")
     a.add_argument("--revelacoes", help="revelacoes.jsonl (nonces), usado com --documento")
+    a.add_argument("--lancamentos", help="lancamentos.jsonl a conferir contra a cadeia")
     o = a.parse_args()
 
     try:
@@ -61,6 +62,19 @@ def main():
         hashes.append(anterior)
         eventos.append(ev)
 
+    if not eventos:
+        falhar("log vazio não prova nada")
+
+    if o.lancamentos:
+        provados = sorted(e.get("lancamento", "") for e in eventos
+                          if e.get("tipo") == "resultado" and e.get("resultado") == "efetivado")
+        try:
+            linhas = open(o.lancamentos, "rb").read().split(b"\n")
+        except FileNotFoundError:
+            linhas = []
+        if sorted(hashlib.sha256(l).hexdigest() for l in linhas if l) != provados:
+            falhar("o arquivo de lançamentos não bate com a cadeia")
+
     if o.recibo:
         num, _, h = o.recibo.partition(":")
         if not num.isdigit() or not 0 < int(num) <= len(hashes) or hashes[int(num) - 1] != h:
@@ -81,7 +95,7 @@ def main():
         print("Documento presente nos registros:", sorted(achados))
 
     print(f"APROVADO: {len(eventos)} registros, assinaturas e encadeamento conferem.")
-    if eventos:
+    if hashes:
         print(f"Recibo atual (guarde fora desta máquina): {len(hashes)}:{hashes[-1]}")
 
 

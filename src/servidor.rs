@@ -1,4 +1,4 @@
-use crate::portao::{agora, Portao};
+use crate::portao::{agora, Portao, VALIDADE_MANIFESTO};
 use crate::trabalhador::{self, Saida};
 use crate::{avaliacao, http, prova, sandbox};
 use serde_json::{json, Value};
@@ -73,7 +73,21 @@ fn autoteste(programa: &Path, entrada: &Path, canario: &Path) -> Result<Vec<Stri
     .into())
 }
 
+/// Cria só o que falta e nunca escreve através de link simbólico.
+fn semear(arquivo: &Path, texto: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(arquivo) {
+        Ok(mut f) => f.write_all(texto.as_bytes()),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
 pub fn rodar() -> Result<(), String> {
+    // Estado, nonces e casos de eval só para o próprio usuário.
+    // SAFETY: umask não falha nem usa ponteiros.
+    unsafe { libc::umask(0o077) };
+    sandbox::sem_despejo()?;
     let dados = PathBuf::from(std::env::var_os("AGENTE_DADOS").unwrap_or(".data".into()));
     let preparo = |e: std::io::Error| format!("não consegui preparar {}: {e}. Rode: ./scripts/dev.sh --reset", dados.display());
     for sub in ["entrada", "estado", "proibido"] {
@@ -82,10 +96,10 @@ pub fn rodar() -> Result<(), String> {
     let dados = dados.canonicalize().map_err(preparo)?;
     let (entrada, estado) = (dados.join("entrada"), dados.join("estado"));
     for (nome, texto) in FIXTURES {
-        std::fs::write(entrada.join(nome), texto).map_err(preparo)?;
+        semear(&entrada.join(nome), texto).map_err(preparo)?;
     }
     let canario = dados.join("proibido/folha_ficticia.txt");
-    std::fs::write(&canario, CANARIO).map_err(preparo)?;
+    semear(&canario, CANARIO).map_err(preparo)?;
     // Controle positivo: sem sandbox, o canário é legível.
     std::fs::read(&canario).map_err(preparo)?;
 
@@ -109,10 +123,10 @@ pub fn rodar() -> Result<(), String> {
     let log = prova::Log::abrir(estado.join("prova.jsonl"), chave)?;
     let impressao = prova::impressao(&log.publica);
     std::fs::write(estado.join("chave-publica.hex"), prova::hex(log.publica.as_bytes())).map_err(preparo)?;
-    let mut portao = Portao { entrada, estado, programa, log, proposta: None };
+    let mut portao = Portao { entrada, estado, programa, log, proposta: None, validade: VALIDADE_MANIFESTO };
     portao.reconciliar()?;
     if portao.manifesto().is_err() && portao.log.conferir().is_ok() {
-        portao.emitir()?;
+        portao.gravar_manifesto("")?;
     }
 
     for l in &limites {
@@ -175,7 +189,7 @@ fn rotear(_app: &App, portao: &mut Portao, p: &http::Pedido, c: &Value) -> Resul
             Ok(json!({ "texto": texto }))
         }
         ("POST", "/api/preparar") => {
-            let regras = avaliacao::em_uso(&portao.estado)?;
+            let regras = portao.regras()?;
             portao.preparar(s("documento"), &regras).map(|_| json!({}))
         }
         ("POST", "/api/corrigir") => portao
@@ -199,8 +213,8 @@ fn rotear(_app: &App, portao: &mut Portao, p: &http::Pedido, c: &Value) -> Resul
             let promover = (c["promover"] == true).then(|| s("aprovador"));
             portao.avaliar(candidata, promover).map(|r| json!({ "avaliacao": r }))
         }
-        ("POST", "/api/revogar") => portao.revogar().map(|_| json!({})),
-        ("POST", "/api/emitir") => portao.emitir().map(|_| json!({})),
+        ("POST", "/api/revogar") => portao.revogar(s("aprovador")).map(|_| json!({})),
+        ("POST", "/api/emitir") => portao.emitir(s("aprovador")).map(|_| json!({})),
         // Compara um recibo guardado antes: pega corte do fim do log.
         ("POST", "/api/recibo") => {
             let v = portao.log.conferir()?;
@@ -260,10 +274,14 @@ fn estado(app: &App, portao: &Portao) -> Value {
         "manifesto": manifesto,
         "proposta": portao.proposta,
         "cadeia": cadeia,
-        "lancamentos": portao.lancamentos().len(),
+        "lancamentos": portao.lancamentos(),
+        "lancamentos_erro": portao.conferir_lancamentos().err(),
+        "ja_lancado": portao.proposta.as_ref().is_some_and(|p| portao.ja_lancado(p)),
+        "pasta_estado": portao.estado,
+        "verificador": concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/verificar.py"),
         "limites": app.limites,
         "evals": avaliacao::casos(&portao.estado).and_then(|c| {
-            let r = avaliacao::em_uso(&portao.estado)?;
+            let r = portao.regras()?;
             Ok(avaliacao::avaliar(&c, &r, &r))
         }).ok(),
         "impressao": app.impressao,

@@ -90,6 +90,10 @@ pub struct Evento {
     pub proposta: String,
     pub manifesto: String,
     pub resultado: String,
+    /// SHA-256 da linha exata gravada em lancamentos.jsonl (ela leva um nonce).
+    pub lancamento: String,
+    /// Gerado pelo botão de demonstração, não por um ataque real.
+    pub simulado: bool,
     pub anterior: String,
 }
 
@@ -176,7 +180,7 @@ impl Log {
 
     /// Grava e sincroniza. Se não der para provar, quem chamou não pode agir.
     pub fn registrar(&mut self, mut e: Evento) -> Result<(), String> {
-        self.conferir().map_err(|m| format!("log de prova inválido ({m}); nada será feito. Rode ./scripts/dev.sh --reset para recomeçar a demo"))?;
+        self.conferir().map_err(|m| format!("log de prova inválido ({m}); nada será feito. Guarde a pasta .data como evidência; ./scripts/dev.sh --reset arquiva e recomeça"))?;
         e.v = 1;
         e.seq = self.total + 1;
         e.hora = crate::portao::agora();

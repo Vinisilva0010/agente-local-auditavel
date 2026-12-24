@@ -3,7 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-[ "${1:-}" = "--reset" ] && rm -rf .data
+# Recomeçar arquiva a pasta anterior (a prova não é apagada).
+if [ "${1:-}" = "--reset" ] && [ -d .data ]; then
+  mv .data ".data-antiga-$(date +%Y%m%d-%H%M%S-%N)"
+fi
 
 command -v cargo >/dev/null || PATH="$HOME/.cargo/bin:$PATH"
 if ! command -v cargo >/dev/null; then
@@ -17,7 +20,8 @@ fi
 
 echo "Compilando (a primeira vez baixa as dependências fixadas no Cargo.lock)..."
 if ! cargo build --release --locked --quiet; then
-  echo "A compilação falhou. Rode: rustup update stable && ./scripts/dev.sh"
+  echo "A compilação falhou; o erro está acima. Na primeira vez é preciso internet para as dependências."
+  echo "Se o Rust for antigo, rode: rustup update stable && ./scripts/dev.sh"
   exit 1
 fi
 exec ./target/release/agente
