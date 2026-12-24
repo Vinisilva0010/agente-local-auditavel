@@ -4,6 +4,7 @@ use crate::{avaliacao, http, prova, sandbox};
 use serde_json::{json, Value};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -104,7 +105,14 @@ pub fn rodar() -> Result<(), String> {
     std::fs::read(&canario).map_err(preparo)?;
 
     // Uma instância por pasta de dados, para não bifurcar a cadeia.
-    let trava = std::fs::File::create(estado.join("trava")).map_err(preparo)?;
+    // Sem seguir link nem truncar: ainda não há sandbox.
+    let trava = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(estado.join("trava"))
+        .map_err(preparo)?;
     // SAFETY: descritor válido, aberto logo acima.
     if unsafe { libc::flock(trava.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
         return Err("já há uma instância rodando nesta pasta. Volte ao terminal dela ou feche com Ctrl+C.".into());
@@ -123,7 +131,7 @@ pub fn rodar() -> Result<(), String> {
     let log = prova::Log::abrir(estado.join("prova.jsonl"), chave)?;
     let impressao = prova::impressao(&log.publica);
     std::fs::write(estado.join("chave-publica.hex"), prova::hex(log.publica.as_bytes())).map_err(preparo)?;
-    let mut portao = Portao { entrada, estado, programa, log, proposta: None, validade: VALIDADE_MANIFESTO };
+    let mut portao = Portao { entrada, estado, programa, log, proposta: None, validade: VALIDADE_MANIFESTO, contexto: None, simulando: false };
     portao.reconciliar()?;
     if portao.manifesto().is_err() && portao.log.conferir().is_ok() {
         portao.gravar_manifesto("")?;

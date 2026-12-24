@@ -94,6 +94,8 @@ def main():
             falhar("esse documento não aparece na cadeia")
         print("Documento presente nos registros:", sorted(achados))
 
+    if not o.lancamentos and any(e.get("resultado") == "efetivado" for e in eventos):
+        print("AVISO: o arquivo de lançamentos NÃO foi conferido (use --lancamentos).")
     print(f"APROVADO: {len(eventos)} registros, assinaturas e encadeamento conferem.")
     if hashes:
         print(f"Recibo atual (guarde fora desta máquina): {len(hashes)}:{hashes[-1]}")

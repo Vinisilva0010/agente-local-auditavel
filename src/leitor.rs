@@ -70,7 +70,9 @@ fn formato_ok(tipo: &str, v: &str) -> bool {
         "valor" => {
             let n = v.trim_start_matches("R$").trim();
             let Some((int, dec)) = n.split_once(',') else { return false };
-            dec.len() == 2
+            let grupos = int.split('.').count();
+            (grupos == 1 || int.split('.').next().is_some_and(|g| g.len() <= 3))
+                && dec.len() == 2
                 && dec.bytes().all(|b| b.is_ascii_digit())
                 && int.split('.').enumerate().all(|(i, g)| {
                     !g.is_empty()
@@ -84,10 +86,17 @@ fn formato_ok(tipo: &str, v: &str) -> bool {
                 (s.len() == n && s.bytes().all(|b| b.is_ascii_digit()))
                     .then(|| s.parse::<u32>().unwrap_or(0))
             };
-            p.len() == 3
-                && matches!(num(p[0], 2), Some(1..=31))
-                && matches!(num(p[1], 2), Some(1..=12))
-                && num(p[2], 4).is_some()
+            let [d, m, a] = p[..] else { return false };
+            let (Some(d), Some(m), Some(a)) = (num(d, 2), num(m, 2), num(a, 4)) else { return false };
+            let bissexto = a % 4 == 0 && (a % 100 != 0 || a % 400 == 0);
+            let dias = match m {
+                1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+                4 | 6 | 9 | 11 => 30,
+                2 if bissexto => 29,
+                2 => 28,
+                _ => 0,
+            };
+            (2000..=2100).contains(&a) && d >= 1 && d <= dias
         }
         _ => !v.is_empty() && v.chars().count() <= 120,
     }
@@ -162,6 +171,14 @@ mod testes {
     }
     fn ler(t: &str) -> Leitura {
         extrair(t, &regras())
+    }
+
+    #[test]
+    fn data_e_valor_impossiveis_nao_passam() {
+        for (tipo, v) in [("data", "31/02/2027"), ("data", "29/02/2027"), ("data", "01/01/0000"), ("valor", "R$ 1234.567,00")] {
+            assert!(!valor_valido(tipo, v), "{v}");
+        }
+        assert!(valor_valido("data", "29/02/2028") && valor_valido("valor", "R$ 1.234,00"));
     }
 
     #[test]

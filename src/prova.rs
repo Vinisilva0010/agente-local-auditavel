@@ -91,8 +91,10 @@ pub struct Evento {
     pub manifesto: String,
     pub resultado: String,
     /// SHA-256 da linha exata gravada em lancamentos.jsonl (ela leva um nonce).
+    #[serde(default)]
     pub lancamento: String,
     /// Gerado pelo botão de demonstração, não por um ataque real.
+    #[serde(default)]
     pub simulado: bool,
     pub anterior: String,
 }
@@ -224,6 +226,12 @@ mod testes {
         assert!(log.registrar(Evento::default()).is_err());
         std::fs::remove_dir_all(dir).unwrap();
         r
+    }
+
+    #[test]
+    fn le_registro_de_versao_sem_os_campos_novos() {
+        let antigo = r#"{"v":1,"seq":1,"hora":0,"tipo":"a","ferramenta":"","decisao":"","motivo":"","origem":"","aprovador":"","proposta_id":"","doc":"","proposta":"","manifesto":"","resultado":"","anterior":""}"#;
+        assert!(serde_json::from_str::<Evento>(antigo).is_ok());
     }
 
     #[test]

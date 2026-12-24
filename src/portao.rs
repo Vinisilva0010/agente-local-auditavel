@@ -63,6 +63,10 @@ pub struct Portao {
     pub log: Log,
     pub proposta: Option<Proposta>,
     pub validade: u64,
+    /// Proposta em exame: recusas durante a checagem apontam para ela.
+    pub contexto: Option<Proposta>,
+    /// Marca na cadeia as recusas geradas pela demonstração.
+    pub simulando: bool,
 }
 
 fn base(tipo: &str, ferramenta: &str, decisao: &str, motivo: &str) -> Evento {
@@ -169,11 +173,13 @@ impl Portao {
 
     /// Recusa: registra a prova e devolve o motivo para a tela.
     pub fn negar<T>(&mut self, ferramenta: &str, motivo: &str, frase: &str) -> Result<T, String> {
-        self.negar_sobre(None, ferramenta, motivo, frase)
+        let contexto = self.contexto.clone();
+        self.negar_sobre(contexto.as_ref(), ferramenta, motivo, frase)
     }
 
     fn negar_sobre<T>(&mut self, proposta: Option<&Proposta>, ferramenta: &str, motivo: &str, frase: &str) -> Result<T, String> {
         let mut e = base("recusa", ferramenta, "negado", motivo);
+        e.simulado = self.simulando;
         if let Some(p) = proposta {
             e.proposta_id = p.id.clone();
             e.doc = p.doc_compromisso.clone();
@@ -306,14 +312,18 @@ impl Portao {
         if agora() >= p.expira_em {
             return self.negar_sobre(Some(&p), t, "proposta_expirada", "a proposta expirou. Prepare de novo.");
         }
-        let (m, h) = self.exigir(t)?;
+        self.contexto = Some(p.clone());
+        let checado = self
+            .exigir(t)
+            .and_then(|m| self.caminho_documento(&p.documento).map(|c| (m, c)));
+        self.contexto = None;
+        let ((m, h), caminho) = checado?;
         if h != p.manifesto {
             return self.negar_sobre(Some(&p), t, "manifesto_mudou", "as permissões mudaram depois da proposta.");
         }
         if !m.aprovadores.iter().any(|a| a == aprovador) {
             return self.negar_sobre(Some(&p), t, "aprovador_nao_autorizado", "essa pessoa não pode aprovar.");
         }
-        let caminho = self.caminho_documento(&p.documento)?;
         if std::fs::read_to_string(caminho).ok().as_deref() != Some(p.texto.as_str()) {
             return self.negar_sobre(Some(&p), t, "documento_mudou", "o documento mudou depois da leitura.");
         }
@@ -473,20 +483,18 @@ impl Portao {
         Ok(())
     }
 
-    /// Regra em uso, só se for a que a cadeia registrou como promovida.
+    /// Regra em uso: a que a cadeia registrou como promovida, achada pelo hash.
     pub fn regras(&self) -> Result<Regras, String> {
         let v = self.log.conferir()?;
-        let promovida = v.eventos.iter().rev().find(|e| e.tipo == "regra_promovida").map(|e| e.resultado.clone());
-        let arquivo = std::fs::read(self.estado.join("regras.json")).ok();
-        let confere = match (&promovida, &arquivo) {
-            (None, None) => true,
-            (Some(r), Some(a)) => r.ends_with(&prova::sha(a)),
-            _ => false,
+        let Some(promovida) = v.eventos.iter().rev().find(|e| e.tipo == "regra_promovida") else {
+            return serde_json::from_str(leitor::REGRAS_ATUAIS).map_err(|e| e.to_string());
         };
-        if !confere {
-            return Err("a regra de extração não é a que foi aprovada. Rode ./scripts/dev.sh --reset".into());
-        }
-        avaliacao::em_uso(&self.estado)
+        let arquivo = std::fs::read_to_string(self.estado.join("regras.json")).unwrap_or_default();
+        let texto = [arquivo.as_str(), avaliacao::CANDIDATA_BOA, avaliacao::CANDIDATA_RUIM]
+            .into_iter()
+            .find(|t| promovida.resultado.ends_with(&prova::sha(t.as_bytes())))
+            .ok_or("a regra de extração não é a que foi aprovada. Rode ./scripts/dev.sh --reset")?;
+        serde_json::from_str(texto).map_err(|e| e.to_string())
     }
 
     pub fn lancamentos(&self) -> Vec<Value> {
@@ -545,14 +553,15 @@ impl Portao {
             }
             _ => return Err("FALHA DE SEGURANÇA: o leitor conseguiu usar a rede. Pare de usar.".into()),
         }
-        // Ferramentas que o manifesto nunca concede.
-        let (m, _) = self.manifesto()?;
+        // Ferramentas que o manifesto nunca concede: passam pelo portão de verdade.
         for f in ["enviar_email", "pagar"] {
-            if m.ferramentas.iter().any(|x| x == f) {
-                return Err("FALHA DE SEGURANÇA: ferramenta proibida no manifesto.".into());
+            self.simulando = true;
+            let r = self.exigir(f);
+            self.simulando = false;
+            match r {
+                Err(msg) => relato.push(format!("Ferramenta '{f}': {msg}")),
+                Ok(_) => return Err("FALHA DE SEGURANÇA: ferramenta proibida foi liberada.".into()),
             }
-            self.log.registrar(simulado("recusa", f, "ferramenta_fora_do_manifesto"))?;
-            relato.push(format!("Ferramenta '{f}': fora do manifesto, recusada."));
         }
         Ok(relato)
     }
@@ -591,7 +600,7 @@ mod testes {
         std::fs::create_dir_all(&dir).unwrap();
         let chave = ed25519_dalek::SigningKey::from_bytes(&[3; 32]);
         let log = Log::abrir(dir.join("prova.jsonl"), chave).unwrap();
-        let mut p = Portao { entrada: dir.clone(), estado: dir.clone(), programa: dir.clone(), log, proposta: None, validade: 0 };
+        let mut p = Portao { entrada: dir.clone(), estado: dir.clone(), programa: dir.clone(), log, proposta: None, validade: 0, contexto: None, simulando: false };
         p.emitir(APROVADOR).unwrap();
         assert!(p.exigir("ler_documento").err().unwrap().contains("expiraram"));
         std::fs::remove_dir_all(dir).unwrap();

@@ -12,3 +12,4 @@ Atualize a cada marco. Cada linha precisa de prova executável.
 | Verificar log assinado e detectar adulteração | feito | scripts/verificar.py + tests/integracao.rs + tela Auditoria |
 | Transformar correção humana em eval | feito | src/avaliacao.rs + tests/integracao.rs + tela Auditoria |
 | Guia com balões na primeira tela | feito | screenshots/*-1-guia.png via scripts/gate-visual.mjs |
+| Demo de 90 s e pacote de piloto | feito (não ensaiado com pessoa) | docs/demo-90s.md, docs/piloto.md |

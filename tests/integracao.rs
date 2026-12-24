@@ -212,6 +212,23 @@ fn simulacao_vai_marcada_sem_culpar_documento_e_arquivos_sao_privados() {
 }
 
 #[test]
+fn trava_com_link_nao_trunca_arquivo_alheio() {
+    let raiz = std::env::temp_dir().join(format!("agente-trava-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&raiz);
+    std::fs::create_dir_all(raiz.join("dados/estado")).unwrap();
+    std::fs::write(raiz.join("vitima"), "intacta").unwrap();
+    std::os::unix::fs::symlink(raiz.join("vitima"), raiz.join("dados/estado/trava")).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_agente"))
+        .env("AGENTE_DADOS", raiz.join("dados"))
+        .env("AGENTE_CHAVE_DIR", raiz.join("chave"))
+        .output()
+        .unwrap();
+    assert!(!o.status.success());
+    assert_eq!(std::fs::read_to_string(raiz.join("vitima")).unwrap(), "intacta");
+    let _ = std::fs::remove_dir_all(raiz);
+}
+
+#[test]
 fn sem_sessao_host_ou_origem_nada_acontece() {
     let d = subir();
     let host = format!("Host: 127.0.0.1:{}\r\n", d.porta);
