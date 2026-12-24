@@ -27,7 +27,7 @@ the dependencies pinned in `Cargo.lock`. After that the program does not use the
 
 Every step is signed (Ed25519) and chained; document content is never included. Independent verifier:
 `scripts/verify.py` (the full command is shown on the Audit screen; needs `python3-cryptography`).
-The key lives in `~/.local/share/agente-local-auditavel/`.
+The key lives in `~/.local/share/auditable-local-agent/`.
 
 ## What it does NOT protect against
 

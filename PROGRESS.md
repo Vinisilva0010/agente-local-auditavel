@@ -1,7 +1,7 @@
 # Progress
 
 - Branch: feat/agente-local-auditavel-mvp. PR #1. No merge without the owner's order.
-- Phases 0 to 5 done as a prototype. Details: docs/report.md.
+- Phases 0 to 5 done as a prototype, translated to English. Details: docs/report.md.
 - Merged origin/main (English-only and constant-commit rules).
 - Done: MVP code, UI, fixtures, tests and verifier translated to English; check.sh and visual gate pass.
 - Blockers: none technical.
