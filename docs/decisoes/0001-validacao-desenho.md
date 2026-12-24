@@ -1,5 +1,5 @@
-# 0001 — Validação de desenho
+# 0001 — Design validation
 
-Estado: pendente.
+Status: pending.
 
-Preencher na Fase 0 antes de código de produto: usuário, dor, conta, limite executável, segurança, concorrente, demo sintética, critério de matar e decisão.
+Fill in during Phase 0, before product code: user, pain, math, executable limit, security, competitor, synthetic demo, kill criteria, and decision.

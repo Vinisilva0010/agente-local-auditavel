@@ -1,13 +1,13 @@
-# Agente Local Auditável
+# Auditable Local Agent
 
-Agente que roda dentro da empresa, lê documento sensível sem mandar para nuvem de terceiro, prepara a tarefa, só age dentro de permissões limitadas e com aprovação humana, e deixa prova assinada de cada passo.
+An agent that runs inside the company, reads sensitive documents without sending them to a third-party cloud, prepares the task, acts only within limited permissions and with human approval, and leaves signed proof of every step.
 
-Estado: setup inicial. O desenho precisa ser validado antes do código de produto. Demo futura usa só documentos sintéticos.
+Status: initial setup. The design must be validated before product code. The future demo uses synthetic documents only.
 
-Comando previsto para o dono, quando o MVP existir:
+Planned owner command, once the MVP exists:
 
 ```bash
 ./scripts/dev.sh
 ```
 
-Ele deve subir local, sem API externa, e imprimir a URL para abrir no navegador.
+It must start locally, with no external API, and print the URL to open in the browser.

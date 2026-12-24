@@ -1,14 +1,14 @@
-# Mapa de funcionalidades
+# Feature map
 
-Atualize a cada marco. Cada linha precisa de prova executável.
+Update at every milestone. Every row needs executable proof.
 
-| Funcionalidade | Estado | Prova |
+| Feature | Status | Proof |
 |---|---|---|
-| Validar desenho antes do código | pendente | docs/decisoes/0001-validacao-desenho.md |
-| Abrir demo local com um comando | pendente | ./scripts/dev.sh + URL local |
-| Ler documento sintético com fonte por campo | pendente | teste + screenshot |
-| Bloquear pasta/ferramenta proibida | pendente | teste de recusa + log |
-| Aprovar/recusar ação que muda estado | pendente | teste + screenshot |
-| Verificar log assinado e detectar adulteração | pendente | teste |
-| Transformar correção humana em eval | pendente | caso de eval + regressão |
-| Guia com balões na primeira tela | pendente | screenshot desktop/celular |
+| Validate design before code | pending | docs/decisoes/0001-validacao-desenho.md |
+| Open the local demo with one command | pending | ./scripts/dev.sh + local URL |
+| Read a synthetic document with a source per field | pending | test + screenshot |
+| Block a forbidden folder/tool | pending | refusal test + log |
+| Approve/refuse a state-changing action | pending | test + screenshot |
+| Verify the signed log and detect tampering | pending | test |
+| Turn a human correction into an eval | pending | eval case + regression |
+| Balloon guide on the first screen | pending | desktop/mobile screenshot |

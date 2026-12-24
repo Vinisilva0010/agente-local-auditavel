@@ -1,15 +1,15 @@
 ---
 name: permissoes-limite-executavel
-description: Como desenhar e testar permissão executável por pasta/ferramenta/ação, expiração, revogação, recusa registrada e aprovação humana.
+description: How to design and test executable permissions per folder/tool/action, expiry, revocation, recorded refusal, and human approval.
 ---
 
 # permissoes-limite-executavel
 
-Como desenhar e testar permissão executável por pasta/ferramenta/ação, expiração, revogação, recusa registrada e aprovação humana.
+How to design and test executable permissions per folder/tool/action, expiry, revocation, recorded refusal, and human approval.
 
-Regras:
-- Leia só o necessário da fase e registre estado em PROGRESS.md ou docs/decisoes.
-- Não invente cliente, receita, validação ou prova. Simulado precisa de rótulo.
-- Sem segredo, dado real ou chamada externa por padrão.
-- Entregue evidência curta: arquivo, teste, screenshot ou transação local quando aplicável.
-- Se falhar duas vezes do mesmo jeito, transforme em checklist/teste antes de gastar mais crédito.
+Rules:
+- Read only what the phase needs and record state in PROGRESS.md or docs/decisoes.
+- Do not invent customers, revenue, validation, or proof. Anything simulated needs a label.
+- No secrets, real data, or external calls by default.
+- Deliver short evidence: file, test, screenshot, or local transaction when applicable.
+- If the same failure happens twice, turn it into a checklist/test before spending more credit.
