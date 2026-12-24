@@ -1,6 +1,6 @@
 use crate::portao::{agora, Portao};
 use crate::trabalhador::{self, Saida};
-use crate::{http, leitor, prova, sandbox};
+use crate::{avaliacao, http, prova, sandbox};
 use serde_json::{json, Value};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::os::fd::AsRawFd;
@@ -168,14 +168,16 @@ fn responder_json(fluxo: &TcpStream, codigo: u16, v: &Value) {
 
 fn rotear(_app: &App, portao: &mut Portao, p: &http::Pedido, c: &Value) -> Result<Value, String> {
     let s = |n: &str| c[n].as_str().unwrap_or_default();
-    let regras: leitor::Regras = serde_json::from_str(leitor::REGRAS_ATUAIS).map_err(|e| e.to_string())?;
     match (p.metodo.as_str(), p.caminho.as_str()) {
         ("GET", "/api/estado") => Ok(json!({})),
         ("GET", "/api/documento") => {
             let texto = portao.documento(p.consulta.trim_start_matches("nome="))?;
             Ok(json!({ "texto": texto }))
         }
-        ("POST", "/api/preparar") => portao.preparar(s("documento"), &regras).map(|_| json!({})),
+        ("POST", "/api/preparar") => {
+            let regras = avaliacao::em_uso(&portao.estado)?;
+            portao.preparar(s("documento"), &regras).map(|_| json!({}))
+        }
         ("POST", "/api/corrigir") => portao
             .corrigir(s("id"), s("hash"), s("aprovador"), s("campo"), s("valor"))
             .map(|_| json!({})),
@@ -188,6 +190,15 @@ fn rotear(_app: &App, portao: &mut Portao, p: &http::Pedido, c: &Value) -> Resul
             portao.decidir(s("id"), s("hash"), s("aprovador"), aprovar).map(|_| json!({}))
         }
         ("POST", "/api/comprometido") => portao.comprometido(s("documento")).map(|r| json!({ "relato": r })),
+        ("POST", "/api/avaliar") => {
+            let candidata = match s("candidata") {
+                "boa" => avaliacao::CANDIDATA_BOA,
+                "ruim" => avaliacao::CANDIDATA_RUIM,
+                _ => return Err("candidata desconhecida".into()),
+            };
+            let promover = (c["promover"] == true).then(|| s("aprovador"));
+            portao.avaliar(candidata, promover).map(|r| json!({ "avaliacao": r }))
+        }
         ("POST", "/api/revogar") => portao.revogar().map(|_| json!({})),
         ("POST", "/api/emitir") => portao.emitir().map(|_| json!({})),
         // Compara um recibo guardado antes: pega corte do fim do log.
@@ -251,6 +262,10 @@ fn estado(app: &App, portao: &Portao) -> Value {
         "cadeia": cadeia,
         "lancamentos": portao.lancamentos().len(),
         "limites": app.limites,
+        "evals": avaliacao::casos(&portao.estado).and_then(|c| {
+            let r = avaliacao::em_uso(&portao.estado)?;
+            Ok(avaliacao::avaliar(&c, &r, &r))
+        }).ok(),
         "impressao": app.impressao,
     })
 }

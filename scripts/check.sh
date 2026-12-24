@@ -9,4 +9,5 @@ fi
 cargo clippy --locked --all-targets --quiet -- -D warnings
 cargo test --locked --quiet
 cargo build --release --locked --quiet
+AGENTE_DADOS="$(mktemp -d)" ./target/release/agente eval >/dev/null
 echo "OK"

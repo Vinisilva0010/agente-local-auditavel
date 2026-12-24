@@ -1,4 +1,5 @@
 //! Portão: manifesto de permissão, proposta e aprovação humana. Toda recusa vira prova.
+use crate::avaliacao::{self, Caso};
 use crate::leitor::{self, Estado, Extraido, Instrucao, Leitura, Regras};
 use crate::prova::{self, Evento, Log};
 use crate::trabalhador::{self, Saida};
@@ -301,9 +302,41 @@ impl Portao {
         e.proposta = original.hash.clone();
         e.resultado = campo.into();
         self.log.registrar(e)?;
+        // A correção vira caso de eval local.
+        let caso = Caso {
+            id: format!("correcao-{}-{campo}", original.id),
+            documento: original.texto.clone(),
+            campo: campo.into(),
+            esperado: valor.into(),
+            motivo: format!("correção humana de {campo}"),
+        };
+        anexar(&self.estado.join("evals.jsonl"), &json!(caso))?;
         self.invalidar();
         self.nova_proposta(nova)?;
         Ok(original)
+    }
+
+    /// Avalia uma regra candidata; promover muda estado e exige aprovador.
+    pub fn avaliar(&mut self, candidata: &str, promover: Option<&str>) -> Result<avaliacao::Resultado, String> {
+        let nova: Regras = serde_json::from_str(candidata).map_err(|e| e.to_string())?;
+        let atual = avaliacao::em_uso(&self.estado)?;
+        let r = avaliacao::avaliar(&avaliacao::casos(&self.estado)?, &atual, &nova);
+        let Some(aprovador) = promover else { return Ok(r) };
+        let (m, _) = self.exigir("extrair_campos")?;
+        if !m.aprovadores.iter().any(|a| a == aprovador) {
+            return self.negar("promover_regra", "aprovador_nao_autorizado", "essa pessoa não pode aprovar.");
+        }
+        if !r.aprovada {
+            return self.negar("promover_regra", "regressao_nos_casos", "a regra nova piora casos antigos.");
+        }
+        let mut e = base("regra_promovida", "promover_regra", "permitido", "passou_nos_casos");
+        e.aprovador = aprovador.into();
+        e.resultado = nova.versao.clone();
+        self.log.registrar(e)?;
+        self.invalidar();
+        std::fs::write(self.estado.join("regras.json"), candidata)
+            .map_err(|e| format!("não consegui gravar a regra: {e}"))?;
+        Ok(r)
     }
 
     pub fn decidir(&mut self, id: &str, hash: &str, aprovador: &str, aprovar: bool) -> Result<(), String> {

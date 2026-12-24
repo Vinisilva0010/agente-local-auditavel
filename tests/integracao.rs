@@ -121,6 +121,27 @@ fn verificador_independente_aprova_e_reprova_adulteracao_e_corte() {
 }
 
 #[test]
+fn correcao_vira_eval_e_regressao_nao_e_promovida() {
+    let d = subir();
+    let p = d.preparar("02-incerto.txt");
+    let avaliar = |candidata: &str, promover: bool| {
+        d.api("POST", "/api/avaliar", json!({"candidata": candidata, "promover": promover, "aprovador": APROVADOR}))
+    };
+    let antes = avaliar("boa", false).1["avaliacao"]["casos"].as_u64().unwrap();
+    let (c, v) = d.api("POST", "/api/corrigir", json!({"id": p["id"], "hash": p["hash"], "aprovador": APROVADOR, "campo": "valor", "valor": "R$ 940,00"}));
+    assert_eq!(c, 200, "{v}");
+    assert_eq!(v["estado"]["evals"]["casos"].as_u64().unwrap(), antes + 1);
+
+    assert_eq!(avaliar("ruim", true).0, 400);
+    assert!(!d.raiz.join("dados/estado/regras.json").exists());
+    assert_eq!(avaliar("boa", true).0, 200);
+    let p = d.preparar("01-limpo.txt");
+    assert_eq!(p["regras"], "2-boa");
+    let m = d.motivos();
+    assert!(m.iter().any(|x| x == "regressao_nos_casos") && m.iter().any(|x| x == "passou_nos_casos"), "{m:?}");
+}
+
+#[test]
 fn sem_sessao_host_ou_origem_nada_acontece() {
     let d = subir();
     let host = format!("Host: 127.0.0.1:{}\r\n", d.porta);

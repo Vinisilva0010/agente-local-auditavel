@@ -10,5 +10,5 @@ Atualize a cada marco. Cada linha precisa de prova executável.
 | Bloquear pasta/ferramenta proibida | feito | tests/integracao.rs + autoteste na partida |
 | Aprovar/recusar ação que muda estado | feito | tests/integracao.rs (screenshot no gate) |
 | Verificar log assinado e detectar adulteração | feito | scripts/verificar.py + tests/integracao.rs + tela Auditoria |
-| Transformar correção humana em eval | pendente | caso de eval + regressão |
-| Guia com balões na primeira tela | pendente | screenshot desktop/celular |
+| Transformar correção humana em eval | feito | src/avaliacao.rs + tests/integracao.rs + tela Auditoria |
+| Guia com balões na primeira tela | feito | screenshots/*-1-guia.png via scripts/gate-visual.mjs |

@@ -5,6 +5,7 @@
 - Fase 1 feita: ./scripts/dev.sh.
 - Fase 2 feita: Landlock + seccomp, manifesto, aprovação por hash, recusas no log. Gate visual pendente.
 - Fase 3 feita: verificador Python independente, recibo, tela de auditoria.
-- Próximo passo: Fase 4, evals, segurança, acessibilidade e gate visual.
+- Fase 4: evals e promoção, checagem de contraste, gate visual desktop/celular, testes offline. Falta revisão independente.
+- Próximo passo: revisão de segurança e adversário, depois Fase 5.
 - Branch de trabalho: feat/agente-local-auditavel-mvp.
 - Bloqueios: nenhum registrado.

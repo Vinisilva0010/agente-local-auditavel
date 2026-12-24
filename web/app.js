@@ -18,6 +18,7 @@ function avisar(msg, bom = false) {
   a.hidden = !msg;
   a.textContent = msg || "";
   a.className = bom ? "bom" : "";
+  if (msg && !bom) a.focus();
 }
 
 async function api(caminho, corpo) {
@@ -48,7 +49,7 @@ const TITULOS = {
   manifesto_emitido: "Permissão emitida", manifesto_revogado: "Permissão revogada",
   leitura: "Documento lido", proposta: "Lançamento preparado", recusa: "Recusado",
   correcao: "Humano confirmou campo", intencao: "Humano aprovou", resultado: "Ação executada",
-  recusa_humana: "Humano recusou", tentativa_bloqueada: "Ataque barrado",
+  recusa_humana: "Humano recusou", regra_promovida: "Regra nova promovida", tentativa_bloqueada: "Ataque barrado",
 };
 const carimboDe = (e) =>
   e.decisao === "negado" ? ["nao", "Bloqueado"]
@@ -148,6 +149,7 @@ function desenharPortao() {
     const r = await api("/api/decidir", { id: p.id, hash: p.hash, aprovador: sel.value, decisao });
     if (r.ok) avisar(decisao === "aprovar" ? "Aprovado e registrado na cadeia de prova." : "Recusa registrada na cadeia de prova.", true);
     desenhar();
+    $("decisao").querySelector("button")?.focus({ preventScroll: true });
   };
   $("decisao").replaceChildren(el("div", { className: "decidir" },
     el("p", {}, el("b", { textContent: "Ação que muda estado: registrar lançamento. " }),
@@ -182,6 +184,10 @@ function desenharAuditoria() {
     el("p", {}, "Impressão digital da chave (anote fora desta máquina): ", el("code", { textContent: estado.impressao })),
     el("p", {}, "Recibo atual (guarde fora; detecta corte do log): ", el("code", { textContent: c.recibo || "—" })),
     el("p", {}, "Verificar sem confiar no produto: ", el("code", { textContent: `python3 scripts/verificar.py .data/estado/prova.jsonl --chave .data/estado/chave-publica.hex --impressao ${estado.impressao}` }))));
+  const ev = estado.evals;
+  $("evals-resumo").textContent = ev
+    ? `Regra em uso: versão ${ev.versao}. ${ev.casos} casos. Acertou sozinho: ${ev.acertos}. Pediu uma pessoa: ${ev.casos - ev.acertos - ev.falso_ok}. Falso OK: ${ev.falso_ok}. Falso alerta: ${ev.falso_alerta}.`
+    : "Não consegui ler os casos de eval.";
   $("aud-lista").replaceChildren(...c.eventos.map((e) => el("li", { className: "bloco" },
     el("h3", { textContent: `${e.seq}. ${TITULOS[e.tipo] || e.tipo}` }),
     el("dl", {}, ...["hora", "decisao", "ferramenta", "motivo", "origem", "aprovador", "resultado", "doc", "proposta", "manifesto", "anterior", "hash"]
@@ -219,6 +225,22 @@ $("form-recibo").onsubmit = async (ev) => {
   if (r.ok) $("res-recibo").replaceChildren(carimbo(r.v.confere ? ["ok", "Recibo confere"] : ["nao", "Não confere"]));
 };
 
+async function testar(candidata, promover) {
+  avisar("");
+  const r = await api("/api/avaliar", { candidata, promover, aprovador: estado.manifesto?.aprovadores[0] });
+  desenhar();
+  if (!r.ok) return;
+  const a = r.v.avaliacao;
+  $("res-eval").replaceChildren(
+    carimbo(promover ? ["ok", "Promovida"] : a.aprovada ? ["ok", "Passou"] : ["nao", "Barrada"]),
+    ` ${a.acertos}/${a.casos} acertos, ${a.falso_ok} falso OK. `,
+    a.regressoes.length ? "Piorou: " + a.regressoes.join("; ") : "Nenhum caso piorou.");
+  $("promover").hidden = promover || !a.aprovada || candidata !== "boa";
+}
+$("testar-ruim").onclick = () => testar("ruim", false);
+$("testar-boa").onclick = () => testar("boa", false);
+$("promover").onclick = () => testar("boa", true);
+
 $("comprometido").onclick = async () => {
   avisar("");
   const r = await api("/api/comprometido", { documento: doc });
@@ -251,6 +273,7 @@ function mostrarGuia(i) {
   g.hidden = false;
   a.classList.add("destaque");
   g.classList.toggle("de-lado", alvo !== "regras");
+  $("guia-avancar").focus({ preventScroll: true });
   if (matchMedia("(max-width: 1050px)").matches) {
     if (i === 0) scrollTo({ top: 0 });
     else a.scrollIntoView({ block: "start" });

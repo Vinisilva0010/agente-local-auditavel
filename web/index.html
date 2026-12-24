@@ -28,7 +28,7 @@
   <div class="naopode"><h2>✖ Não pode</h2><p>Pagar · enviar · apagar · sair da pasta · usar a internet</p></div>
 </section>
 
-<p id="aviso" role="status" aria-live="polite" hidden></p>
+<p id="aviso" role="alert" tabindex="-1" hidden></p>
 
 <main id="mesa">
   <section class="coluna" id="col-documento" aria-labelledby="t-doc">
@@ -75,6 +75,16 @@
         <div class="botoes"><input id="recibo" required placeholder="N:hash"><button>Conferir</button></div>
         <p id="res-recibo" role="status"></p>
       </form>
+    </div>
+    <div class="bloco" id="evals">
+      <h3>Correções viram prova de qualidade</h3>
+      <p id="evals-resumo"></p>
+      <div class="botoes">
+        <button type="button" id="testar-ruim" class="vermelho">Testar regra relaxada</button>
+        <button type="button" id="testar-boa">Testar regra com rótulo novo</button>
+        <button type="button" id="promover" class="verde" hidden>Aprovar e promover</button>
+      </div>
+      <p id="res-eval" role="status"></p>
     </div>
     <ol class="registros" id="aud-lista"></ol>
   </section>

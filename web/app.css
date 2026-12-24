@@ -77,6 +77,7 @@ nav { display: flex; gap: .5rem; flex-wrap: wrap; }
 .botoes { display: flex; gap: .5rem; flex-wrap: wrap; }
 .botoes .verde { flex: 1; font-size: 1.1rem; }
 .carimbao { text-align: center; padding: .8rem 0; }
+.carimbao p { margin-top: .9rem; }
 .carimbao .carimbo { font-size: 1.8rem; border-width: 5px; padding: .3rem 1rem; }
 
 details { margin-top: 1rem; border-top: 1px dashed var(--tinta2); padding-top: .5rem; }
